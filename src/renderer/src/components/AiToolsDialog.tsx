@@ -12,6 +12,7 @@ import {
   type ProjectFile
 } from '../lib/aiTools'
 import { htmlToMarkdown } from '../lib/convert/html'
+import { tidyWebTables } from '../lib/convert/webTables'
 
 export type AiTool = 'distil' | 'dedupe' | 'site' | 'project'
 
@@ -44,7 +45,7 @@ const INFO: Record<AiTool, { title: string; about: string; start: string }> = {
   },
   site: {
     title: 'Website to documentation',
-    about: 'Reads a website, from the address you give, through the pages it links to on the same site (up to 100), and makes one document with a contents list, each page a chapter. With an AI, an overview goes at the top.',
+    about: 'Reads a website, from the address you give, through the pages it links to on the same site (100 by default, up to 500), and makes one document with a contents list, each page a chapter. With an AI, an overview goes at the top.',
     start: 'Read the site'
   },
   project: {
@@ -59,6 +60,8 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
   const info = INFO[tool]
   const [aiState, setAiState] = useState<{ ready: boolean; detail: string } | null>(null)
   const [url, setUrl] = useState('https://')
+  /** Most pages to read from a site: 100 by default, up to 500. */
+  const [maxPages, setMaxPages] = useState(100)
   const [project, setProject] = useState<{ name: string; files: ProjectFile[]; skipped: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [prog, setProg] = useState<{ done: number; total: number; note: string } | null>(null)
@@ -102,7 +105,7 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
         props.onReview(r.text, `Repeat removal (${parts})`)
       } else if (tool === 'site') {
         const start = url.trim()
-        const pages = await crawlSite(start, props.fetchPage, (h) => htmlToMarkdown(h), progress, ctl.signal)
+        const pages = await crawlSite(start, props.fetchPage, (h) => htmlToMarkdown(tidyWebTables(h)), progress, ctl.signal, maxPages)
         if (!pages.length) throw new Error('No readable pages were found at that address.')
         let overview = ''
         if (ask) {
@@ -156,6 +159,15 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
             <span className="muted small">
               Pages under the same folder as this address are read. Be fair to small sites: the app waits between pages and
               obeys robots.txt.
+              <span className="aitools-limit">
+                {' '}Read up to{' '}
+                <select value={maxPages} disabled={busy} onChange={(e) => setMaxPages(Number(e.target.value))}>
+                  <option value={100}>100 pages</option>
+                  <option value={250}>250 pages (a few minutes)</option>
+                  <option value={500}>500 pages (about 5–10 minutes)</option>
+                </select>
+                .
+              </span>
               {!props.anySite && (
                 <strong> Browsers do not let a web page read other websites, so this needs the Windows app.</strong>
               )}

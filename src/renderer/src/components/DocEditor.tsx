@@ -107,6 +107,16 @@ const DocEditor = forwardRef<DocEditorHandle, Props>(function DocEditor(props, r
   const dirty = useRef(false)
   const saved = useRef<Range | null>(null)
   const refocus = useRef<number | null>(null)
+  /** Where the page was scrolled before a paragraph style redrew the blocks. */
+  const keepScroll = useRef<number | null>(null)
+  /**
+   * Bumped when a block typed into several paragraphs is redrawn: its words
+   * may match the text it had before, so React would keep the typed page
+   * (and the new paragraph would show twice). A new key draws it afresh.
+   */
+  const redraw = useRef(0)
+  /** After two paragraphs join: where the caret goes (block, characters in). */
+  const joinAt = useRef<{ block: number; chars: number } | null>(null)
   const [focused, setFocused] = useState<number | null>(null)
   const [linkBox, setLinkBox] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
@@ -137,7 +147,7 @@ const DocEditor = forwardRef<DocEditorHandle, Props>(function DocEditor(props, r
       const k = `${b.kind}:${b.text}`.slice(0, 400)
       const n = seen.get(k) ?? 0
       seen.set(k, n + 1)
-      return `${k}#${n}`
+      return `${k}#${n}@${redraw.current}`
     })
   }, [blocks])
 
@@ -147,13 +157,52 @@ const DocEditor = forwardRef<DocEditorHandle, Props>(function DocEditor(props, r
   }, [blocks, source])
 
   // After a paragraph style is applied, the caret goes back to the end of that paragraph.
+  // After two paragraphs join, the caret sits where they met.
+  useLayoutEffect(() => {
+    const j = joinAt.current
+    if (!j) return
+    joinAt.current = null
+    const top = keepScroll.current
+    keepScroll.current = null
+    if (top !== null && host.current) host.current.scrollTop = top
+    const el = host.current?.querySelector<HTMLElement>(`[data-block="${j.block}"]`)
+    if (!el) return
+    el.focus({ preventScroll: true })
+    // Walk the text to the character where the two paragraphs met.
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let left = j.chars
+    let node = walker.nextNode()
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    r.collapse(false)
+    while (node) {
+      const len = node.textContent?.length ?? 0
+      if (left <= len) {
+        r.setStart(node, left)
+        r.collapse(true)
+        break
+      }
+      left -= len
+      node = walker.nextNode()
+    }
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(r)
+    saved.current = r.cloneRange()
+  })
+
   useLayoutEffect(() => {
     const i = refocus.current
     if (i === null) return
     refocus.current = null
+    // The page stays where it was: redrawing the blocks must not jump to the top.
+    const top = keepScroll.current
+    keepScroll.current = null
+    if (top !== null && host.current) host.current.scrollTop = top
     const el = host.current?.querySelector<HTMLElement>(`[data-block="${i}"]`)
     if (!el) return
-    el.focus()
+    el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'nearest' })
     const r = document.createRange()
     r.selectNodeContents(el)
     r.collapse(false)
@@ -323,23 +372,37 @@ const DocEditor = forwardRef<DocEditorHandle, Props>(function DocEditor(props, r
   /** A paragraph style on the paragraph with the caret, applied to its Markdown. */
   const blockStyle = (style: Style): void => {
     const el = restore() ?? last.current
-    const b = blockOf(el)
-    if (!el || !b) return
-    commit(false)
-    // Which list item the caret is in, for indent and outdent.
-    let item = 0
+    if (!el || !blockOf(el)) return
+    // Enter inside a block makes new paragraphs inside it. The style is for the
+    // paragraph with the caret only, not every paragraph typed in the block
+    // (pressing "• List" turned the paragraph above into a bullet too).
     const sel = window.getSelection()
-    const li = (sel?.anchorNode?.nodeType === 1 ? (sel.anchorNode as Element) : sel?.anchorNode?.parentElement)?.closest('li')
-    if (li) item = [...el.querySelectorAll('li')].indexOf(li)
+    const anchor = sel?.anchorNode?.nodeType === 1 ? (sel.anchorNode as Element) : (sel?.anchorNode?.parentElement ?? null)
+    let part: Element | null = anchor && el.contains(anchor) && anchor !== el ? anchor : null
+    while (part && part.parentElement !== el) part = part.parentElement
+    const partIndex = part ? Math.max(0, Array.from(el.children).indexOf(part)) : 0
+    // Which list item the caret is in, for indent and outdent.
+    const li = anchor?.closest('li')
+    const item = li && part ? Array.from(part.querySelectorAll('li')).indexOf(li) : 0
+    const i0 = Number(el.dataset.block)
+    const scrollTop = host.current?.scrollTop ?? 0
+    commit(false)
+    // After the commit each paragraph is a block of its own, in the same order.
+    const fresh = splitBlocks(sourceRef.current)
+    const multi = el.children.length > 1
+    const i = multi && fresh[i0 + partIndex] ? i0 + partIndex : i0
+    const b = multi ? fresh[i] : blocksRef.current[i0]
+    if (!b) return
     const next = restyle(b.text, style, Math.max(0, item))
-    if (next === b.text) return
-    const updated = replaceBlock(sourceRef.current, b, next)
-    const i = Number(el.dataset.block)
+    if (next === b.text && !multi) return
+    const updated = next === b.text ? sourceRef.current : replaceBlock(sourceRef.current, b, next)
     sourceRef.current = updated
     current.current = null
     refocus.current = i
+    keepScroll.current = scrollTop
+    if (multi) redraw.current++
     setBlocks(splitBlocks(updated))
-    onChange(updated, 'Paragraph style')
+    if (next !== b.text) onChange(updated, 'Paragraph style')
   }
 
   /** A link on the selected words (or the address itself where nothing is selected). */
@@ -423,9 +486,120 @@ const DocEditor = forwardRef<DocEditorHandle, Props>(function DocEditor(props, r
     blockStyle(marker.startsWith('#') ? (`h${marker.length}` as Style) : marker === '1.' ? 'ol' : marker === '>' ? 'quote' : 'ul')
   }
 
+  /**
+   * The caret flows from block to block, as in a word processor: the arrow
+   * keys leave a block at its top or bottom line (or first/last letter) and
+   * carry on in the next one, and Backspace at the start of a paragraph (or
+   * Delete at its end) joins it to its neighbour.
+   */
+  const edges = (el: HTMLElement): { start: boolean; end: boolean; top: boolean; bottom: boolean } => {
+    const sel = window.getSelection()
+    const none = { start: false, end: false, top: false, bottom: false }
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return none
+    const r = sel.getRangeAt(0)
+    const pre = document.createRange()
+    pre.selectNodeContents(el)
+    pre.setEnd(r.startContainer, r.startOffset)
+    const post = document.createRange()
+    post.selectNodeContents(el)
+    post.setStart(r.endContainer, r.endOffset)
+    const start = pre.toString().length === 0
+    const end = post.toString().replace(/\n$/, '').length === 0
+    const box = el.getBoundingClientRect()
+    const rects = r.getClientRects()
+    const at = rects.length ? rects[0] : (r.startContainer.nodeType === 1 ? (r.startContainer as Element) : r.startContainer.parentElement)?.getBoundingClientRect()
+    const line = parseFloat(getComputedStyle(el).lineHeight) || 24
+    const top = start || (!!at && at.top - box.top < line * 0.9)
+    const bottom = end || (!!at && box.bottom - at.bottom < line * 0.9)
+    return { start, end, top, bottom }
+  }
+  const editableNeighbour = (el: HTMLElement, dir: 1 | -1): HTMLElement | null => {
+    const all = Array.from(host.current?.querySelectorAll<HTMLElement>('[data-block][contenteditable]') ?? [])
+    return all[all.indexOf(el) + dir] ?? null
+  }
+  const caretInto = (el: HTMLElement, atEnd: boolean, x?: number): void => {
+    el.focus({ preventScroll: true })
+    const sel = window.getSelection()
+    let r: Range | null = null
+    // Keep the caret's column when moving up or down, where the browser can tell.
+    if (x !== undefined) {
+      const box = el.getBoundingClientRect()
+      const y = atEnd ? box.bottom - 6 : box.top + 6
+      const pos = (document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null }).caretPositionFromPoint?.(x, y)
+      if (pos && el.contains(pos.offsetNode)) {
+        r = document.createRange()
+        r.setStart(pos.offsetNode, pos.offset)
+      } else if (document.caretRangeFromPoint) {
+        const cr = document.caretRangeFromPoint(x, y)
+        if (cr && el.contains(cr.startContainer)) r = cr
+      }
+    }
+    if (!r) {
+      r = document.createRange()
+      r.selectNodeContents(el)
+      r.collapse(!atEnd)
+    }
+    r.collapse(true)
+    sel?.removeAllRanges()
+    sel?.addRange(r)
+    el.scrollIntoView({ block: 'nearest' })
+    remember()
+  }
+  /** Joins a paragraph to the one before it (Backspace at its start). */
+  const joinWithPrevious = (el: HTMLElement): boolean => {
+    const prevEl = editableNeighbour(el, -1)
+    if (!prevEl) return false
+    commit(false)
+    const list = splitBlocks(sourceRef.current)
+    const a = list[Number(prevEl.dataset.block)]
+    const b = list[Number(el.dataset.block)]
+    // Only plain paragraphs and headings join; lists, quotes and tables keep their shape.
+    const plain = (x?: DocBlock): boolean => !!x && x.kind === 'text' && !x.text.includes('\n\n')
+    if (!a || !b || !plain(b) || !(plain(a) || a.kind === 'heading')) return false
+    // A heading is one line: the paragraph's words go onto it.
+    const tail = a.kind === 'heading' ? b.text.replace(/\s*\n\s*/g, ' ') : b.text
+    const joined = `${a.text.replace(/\s+$/, '')}${tail.replace(/^\s+/, '')}`
+    const lines = sourceRef.current.split('\n')
+    const updated = [...lines.slice(0, a.start), ...joined.split('\n'), ...lines.slice(b.end)].join('\n')
+    sourceRef.current = updated
+    current.current = null
+    // The caret goes where the two met.
+    joinAt.current = { block: Number(prevEl.dataset.block), chars: (prevEl.textContent ?? '').replace(/\s+$/, '').length }
+    keepScroll.current = host.current?.scrollTop ?? 0
+    redraw.current++
+    setBlocks(splitBlocks(updated))
+    onChange(updated, 'Join paragraphs')
+    return true
+  }
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     const mod = e.ctrlKey || e.metaKey
     const k = e.key.toLowerCase()
+    const el = e.currentTarget
+    if (!mod && !e.altKey && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Delete'].includes(e.key) && !e.shiftKey) {
+      const at = edges(el)
+      const sel = window.getSelection()
+      const x = sel && sel.rangeCount ? sel.getRangeAt(0).getClientRects()[0]?.left : undefined
+      const go = (dir: 1 | -1, atEnd: boolean, keepX: boolean): void => {
+        const next = editableNeighbour(el, dir)
+        if (!next) return
+        e.preventDefault()
+        caretInto(next, atEnd, keepX ? x : undefined)
+      }
+      if (e.key === 'ArrowUp' && at.top) return go(-1, true, true)
+      if (e.key === 'ArrowDown' && at.bottom) return go(1, false, true)
+      if (e.key === 'ArrowLeft' && at.start) return go(-1, true, false)
+      if (e.key === 'ArrowRight' && at.end) return go(1, false, false)
+      if (e.key === 'Backspace' && at.start) {
+        if (joinWithPrevious(el)) e.preventDefault()
+        return
+      }
+      if (e.key === 'Delete' && at.end) {
+        const next = editableNeighbour(el, 1)
+        if (next && joinWithPrevious(next)) e.preventDefault()
+        return
+      }
+    }
     if (mod && k === 'k') {
       e.preventDefault()
       remember()

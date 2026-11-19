@@ -30,6 +30,9 @@ const TOC_BLOCK = /<!-- toc -->\n[\s\S]*?<!-- \/toc -->/
 
 const plain = (t: string): string =>
   t
+    // Markdown's backslash escapes ("2\. Later") are not part of the title;
+    // left in, they were escaped again and showed as "2\\." in the contents.
+    .replace(/\\([\\`*_{}[\]()#+\-.!|<>~])/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[*_`]/g, '')
     .trim()

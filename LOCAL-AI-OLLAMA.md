@@ -90,7 +90,7 @@ A website is not allowed to talk to programs on your PC unless you say so. Tell 
 1. Open **PowerShell** and run:
 
    ```powershell
-   setx OLLAMA_ORIGINS "https://markdown-notes-psi.vercel.app"
+   setx OLLAMA_ORIGINS "https://markdown.suprasuta.in"
    ```
 
 2. **Quit Ollama** (right-click its tray icon → **Quit Ollama**) and start it again from the Start menu, so it picks up the setting.

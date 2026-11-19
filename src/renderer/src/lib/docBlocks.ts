@@ -149,7 +149,20 @@ export function blockToMarkdown(html: string): string {
     .replace(/\n{3,}/g, '\n\n')
     // Not .trim(): a first-line indent (em spaces) is part of the text.
     .replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
-  return out
+  return autoFormat(out)
+}
+
+/**
+ * Turndown protects a paragraph that starts "1. " or "- " with a backslash
+ * ("1\. "), so it is not read as a list. In a word processor, typing "1. " or
+ * "- " at the start of a paragraph starts a list, so it does here too. In a
+ * heading the backslash is not needed at all ("## 2. Later").
+ */
+export function autoFormat(md: string): string {
+  return md
+    .replace(/^(#{1,6}[ \t]+)(\d+)\\([.)])/gm, '$1$2$3')
+    .replace(/^(\d+)\\([.)])[ \t]+(?=\S)/, '$1$2 ')
+    .replace(/^\\?[-+*][ \t]+(?=\S)/, (m) => (m.startsWith('\\') ? '- ' : m))
 }
 
 /**
@@ -205,7 +218,7 @@ export function restyle(text: string, style: Style, item = 0): string {
     case 'h1':
     case 'h2':
     case 'h3':
-      return `${'#'.repeat(Number(style[1]))} ${content.join(' ')}`
+      return autoFormat(`${'#'.repeat(Number(style[1]))} ${content.join(' ')}`)
     case 'ul':
       if (isList(/^\s*[-*+]\s/)) return content.join('\n\n')
       return content.map((c) => `- ${c}`).join('\n')
