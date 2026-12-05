@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { tocBlock, refreshToc, hasOldPageHeadings, upgradeOldPages } from '../src/renderer/src/lib/toc'
 import { tidyContents } from '../src/renderer/src/lib/convert/contents'
@@ -85,20 +85,45 @@ describe('placing a table of contents', () => {
     expect(r.text.indexOf('<!-- toc -->')).toBeLessThan(r.text.indexOf('## One'))
     expect(placeToc(r.text).where).toBe('block')
   })
-  it('updates the book own contents section in place, keeping page notes, and never duplicates', async () => {
+  it('checks the book’s own contents list instead of rewriting it, and never duplicates', async () => {
     const { placeToc } = await import('../src/renderer/src/lib/toc')
     const book = ['# Book', '', '<!-- toc -->', '- old', '<!-- /toc -->', '', 'Title page.', '', '### Table of Contents', '', '- [Chapter 1](#page-9)', '- Chapter 2', 'run on text', '', '— 6 —', '', '<!-- suprasuta:page-break page="7" -->', '', '- [Chapter 3](#page-20)', '', '### Chapter 1', '', 'A.', '', '### Chapter 2', '', 'B.', ''].join('\n')
     const r = placeToc(book)
     expect(r.where).toBe('section')
-    expect(r.text.match(/<!-- toc -->/g)?.length).toBe(1)
-    const at = r.text.indexOf('<!-- toc -->')
-    expect(at).toBeGreaterThan(r.text.indexOf('### Table of Contents'))
+    // The app's own block elsewhere is gone: the book's list is the contents.
+    expect(r.text).not.toContain('<!-- toc -->')
+    // A link to a page that does not exist is pointed at its chapter; an entry without a link gets one.
     expect(r.text).toContain('- [Chapter 1](#chapter-1)')
-    expect(r.text).not.toContain('run on text')
+    expect(r.text).toContain('- [Chapter 2](#chapter-2)')
+    // What cannot be matched, and the book's own text and page notes, stay as they are.
+    expect(r.text).toContain('- [Chapter 3](#page-20)')
+    expect(r.text).toContain('run on text')
     expect(r.text).toContain('— 6 —')
     expect(r.text).toContain('page-break page="7"')
-    // The contents heading itself is not listed.
-    expect(r.text).not.toContain('[Table of Contents]')
-    expect(placeToc(r.text).text).toBe(r.text)
+    expect(r.report).toEqual({ ok: 0, fixed: 2, added: 0, unknown: 1 })
+    // A second check finds everything in order and changes nothing.
+    const again = placeToc(r.text)
+    expect(again.text).toBe(r.text)
+    expect(again.report?.fixed).toBe(0)
   })
-})
+
+  it('a contents list is 2 levels deep by default, 3 when chosen, and remembers the choice', async () => {
+    const { placeToc, refreshToc, tocLevels } = await import('../src/renderer/src/lib/toc')
+    const doc = ['# T', '', '## A', '', '### A1', '', '#### A1a', '', '## B', ''].join('\n')
+    const two = placeToc(doc).text
+    expect(two).toContain('- [A](#a)\n  - [A1](#a1)\n- [B](#b)')
+    expect(two).not.toContain('[A1a]')
+    const three = placeToc(two, 3).text
+    expect(tocLevels(three)).toBe(3)
+    expect(three).toContain('    - [A1a](#a1a)')
+    // Updating later keeps the depth that was chosen.
+    expect(refreshToc(three + '\n## C\n')).toContain('    - [A1a](#a1a)')
+  })
+
+  it('adds a chapter the book’s list leaves out, in its place', async () => {
+    const { placeToc } = await import('../src/renderer/src/lib/toc')
+    const doc = ['# T', '', '## Contents', '', '- [One](#one)', '- [Three](#three)', '', '## One', '', 'x', '', '## Two', '', 'y', '', '## Three', '', 'z', ''].join('\n')
+    const r = placeToc(doc)
+    expect(r.report).toEqual({ ok: 2, fixed: 0, added: 1, unknown: 0 })
+    expect(r.text).toContain('- [One](#one)\n- [Two](#two)\n- [Three](#three)')
+  })})

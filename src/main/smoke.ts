@@ -129,7 +129,8 @@ export async function runSmoke(win: BrowserWindow, outDir: string): Promise<void
     check('editor mounts', cm === 1, String(cm))
     const livePreview = await js<number>(`document.querySelectorAll('.live-preview .markdown-body').length`)
     check('live preview renders', livePreview === 1, String(livePreview))
-    const sourceHasTag = await js<boolean>(`document.querySelector('.cm-content').textContent.includes('data-mn-type="highlight"')`)
+    // The tag itself is folded away in the editor (lib/formatTags.ts); its words show highlighted.
+    const sourceHasTag = await js<boolean>(`(() => { const c = document.querySelector('.cm-content'); return c.textContent.includes('data-mn-type="highlight"') || !!c.querySelector('.cm-annot') })()`)
     check('annotation is embedded in the markdown source', sourceHasTag)
 
     await win.webContents.capturePage().then(async (img) => {

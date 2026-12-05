@@ -1947,3 +1947,9 @@ html[data-reader] .markdown-body { padding-bottom: 110px; }
 .doc-actions .doc-del:hover { border-color: #d13438; color: #d13438; box-shadow: 0 0 6px rgba(209, 52, 56, 0.35); }
 .doc-row-text > .doc-actions, .doc-row-heading > .doc-actions, .doc-row-list > .doc-actions, .doc-row-quote > .doc-actions { right: -36px; }
 .doc-locked:hover::after { content: none; }
+
+/* Insert → Table of contents: the depth choice. */
+.toc-dialog { width: min(460px, 92vw); }
+.toc-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.toc-choice:hover { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+.toc-choice input { margin-top: 3px; }

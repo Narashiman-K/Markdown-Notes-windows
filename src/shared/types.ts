@@ -48,6 +48,8 @@ export type MenuAction =
   | 'view:zoom:reset'
   | 'view:sidebar:comments'
   | 'view:sidebar:outline'
+  | 'view:formatTags'
+  | 'insert:toc:apply'
   | 'view:theme:light'
   | 'view:theme:dark'
   | 'view:theme:system'

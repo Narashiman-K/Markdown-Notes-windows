@@ -89,6 +89,7 @@ export function buildMenu(win: BrowserWindow, send: Send): void {
         { type: 'separator' },
         { label: 'Outline Panel', accelerator: 'CmdOrCtrl+Shift+O', click: () => send('view:sidebar:outline') },
         { label: 'Comments Panel', accelerator: 'CmdOrCtrl+Shift+C', click: () => send('view:sidebar:comments') },
+        { label: 'Show Formatting Tags (Edit mode)', click: () => send('view:formatTags') },
         { type: 'separator' },
         {
           label: 'Theme',

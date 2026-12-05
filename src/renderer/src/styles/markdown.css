@@ -305,3 +305,14 @@
 .mn-mermaid[data-drawn='yes'] > pre { display: none; }
 .mn-mermaid[data-drawn='error'] > pre { border-left: 3px solid #d9822b; }
 @media print { .mn-mermaid-svg { break-inside: avoid; } }
+
+/* Coloured panels kept from converted PDFs (lib/convert/pdfLayout.ts). The
+   text colour comes with the panel, so it reads the same in either theme. */
+.markdown-body .pdf-panel { padding: 0.75em 1.1em; border-radius: 8px; margin: 0.7em 0; }
+.markdown-body .pdf-panel > :first-child { margin-top: 0; }
+.markdown-body .pdf-panel > :last-child { margin-bottom: 0; }
+.markdown-body .pdf-panel h1, .markdown-body .pdf-panel h2, .markdown-body .pdf-panel h3,
+.markdown-body .pdf-panel h4, .markdown-body .pdf-panel strong { color: inherit; border-color: currentColor; }
+.markdown-body .pdf-panel table, .markdown-body .pdf-panel th, .markdown-body .pdf-panel td,
+.markdown-body .pdf-panel tr { background: transparent; color: inherit; border-color: rgba(127, 127, 127, 0.35); }
+.markdown-body .pdf-page-colour { padding: 1.4em 1.6em; }

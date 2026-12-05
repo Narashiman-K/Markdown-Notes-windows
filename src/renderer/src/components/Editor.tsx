@@ -23,6 +23,7 @@ import { blockTints, DEFAULT_BLOCK_TINTS, type BlockKind } from '../lib/blockTin
 import type { ScrollSyncTarget } from '../lib/syncScroll'
 import { smartPaste } from '../lib/smartPaste'
 import { foldDataUrls } from '../lib/dataUrls'
+import { formatTags, formatTagsCompartment } from '../lib/formatTags'
 import { tableChip } from '../lib/tableChip'
 
 export interface EditorHandle {
@@ -65,6 +66,8 @@ interface Props {
    * scroll syncing stayed bound to the discarded instance and silently died.
    */
   onScrollTarget?: (target: ScrollSyncTarget | null) => void
+  /** Show the raw formatting tags (colours, highlights, boxes) instead of folding them away. */
+  showTags?: boolean
 }
 
 /*
@@ -140,11 +143,14 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(
     onCursor,
     onFormat,
     blockTintKinds = DEFAULT_BLOCK_TINTS,
-    onScrollTarget
+    onScrollTarget,
+    showTags = false
   },
   ref
 ) {
   const tintKindsRef = useRef(blockTintKinds)
+  const showTagsRef = useRef(showTags)
+  showTagsRef.current = showTags
   tintKindsRef.current = blockTintKinds
   // Held in a ref so changing the callback cannot rebuild the editor.
   const onScrollTargetRef = useRef(onScrollTarget)
@@ -158,6 +164,10 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(
   const onFormatRef = useRef(onFormat)
   onFormatRef.current = onFormat
   const [selBar, setSelBar] = useState<{ x: number; y: number; flip: boolean } | null>(null)
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: formatTagsCompartment.reconfigure(formatTags(showTags)) })
+  }, [showTags])
 
   useEffect(() => {
     if (!hostRef.current) return
@@ -198,6 +208,8 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(
       tintCompartment.of(blockTints(tintKindsRef.current, dark)),
       smartPaste(),
       foldDataUrls(),
+      // Colour, highlight and box tags folded away (View → Show formatting tags).
+      formatTagsCompartment.of(formatTags(showTagsRef.current)),
       // In a table: an Edit table button beside it.
       tableChip(() => onFormatRef.current?.('insert:table')),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),

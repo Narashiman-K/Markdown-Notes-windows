@@ -99,7 +99,7 @@ const api = {
   aiSetKey: (args: { provider: string; key: string }) => ipcRenderer.invoke('ai:setKey', args),
 
   /** True only during the gated end-to-end smoke run; never set for users. */
-  smokeMode: process.env['MARKNOTE_SMOKE'] === '1',
+  smokeMode: process.env['MARKNOTE_SMOKE'] === '1' || process.env['MARKNOTE_SHOTS'] === '1',
 
   rendererReady: () => ipcRenderer.invoke('app:rendererReady'),
   appInfo: () => ipcRenderer.invoke('app:info'),

@@ -19,7 +19,7 @@
  */
 
 /** PostHog project key (public by design: it can only send events). Empty = analytics off. */
-export const POSTHOG_KEY = ''
+export const POSTHOG_KEY: string = 'phc_xZ2RJGWSEt4pVVjxjviVQs89eJMByG7ktjoVWbJTQSNw'
 const HOST = 'https://eu.i.posthog.com'
 
 const ON = 'mn-analytics'
@@ -47,7 +47,11 @@ function store(): Storage | null {
 
 /** Configured, and not a development build. */
 export function analyticsAvailable(): boolean {
-  const dev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
+  // Development builds and the test run never send anything.
+  const env = (import.meta as { env?: { DEV?: boolean; MODE?: string } }).env
+  // The Windows app's test harness (smoke test, Store screenshots) never sends either.
+  const harness = typeof window !== 'undefined' && (window as { api?: { smokeMode?: boolean } }).api?.smokeMode === true
+  const dev = env?.DEV === true || env?.MODE === 'test' || harness
   return POSTHOG_KEY !== '' && !dev
 }
 

@@ -25,6 +25,7 @@ import DiffDialog from './components/DiffDialog'
 import { analyticsAvailable, analyticsNoticeDue, analyticsOn, commandName, setAnalytics, startAnalytics, track } from './lib/analytics'
 import VersionsDialog from './components/VersionsDialog'
 import DiagramDialog from './components/DiagramDialog'
+import TocDialog, { rememberedTocLevels } from './components/TocDialog'
 import DocEditor, { type DocEditorHandle } from './components/DocEditor'
 import { insertAfter } from './lib/docBlocks'
 import { undoScope } from './lib/undoScope'
@@ -47,7 +48,7 @@ import {
 } from './lib/history'
 import { extractHeadings, documentStats, renderMarkdown, standaloneHtml } from './lib/markdown'
 import { readPageSize, hasScans, removeScans } from './lib/pages'
-import { placeToc, refreshToc, hasToc, hasOldPageHeadings, upgradeOldPages } from './lib/toc'
+import { placeToc, refreshToc, hasToc, hasOldPageHeadings, upgradeOldPages, tocLevels, hasBookContents } from './lib/toc'
 import {
   applyAnnotation,
   listAnnotations,
@@ -203,6 +204,16 @@ export default function App(): React.JSX.Element {
   const [showAbout, setShowAbout] = useState(false)
   const [showVersions, setShowVersions] = useState(false)
   const [showDiagram, setShowDiagram] = useState(false)
+  // Edit mode: colour, highlight and box tags folded away unless asked for (remembered).
+  const [showTags, setShowTags] = useState(() => {
+    try {
+      return localStorage.getItem('mn.showTags') === '1'
+    } catch {
+      return false
+    }
+  })
+  // Insert → Table of contents: the depth popup (null when closed).
+  const [tocAsk, setTocAsk] = useState<{ bookList: boolean; existing: boolean; initial: number } | null>(null)
   // The Doc Editor is on (it shows in place of the View page).
   const [docOn, setDocOn] = useState(false)
   const docOnRef = useRef(false)
@@ -1316,6 +1327,17 @@ export default function App(): React.JSX.Element {
         case 'view:zoom:reset':
           setZoom(1)
           return
+        case 'view:formatTags': {
+          const next = !showTags
+          setShowTags(next)
+          try {
+            localStorage.setItem('mn.showTags', next ? '1' : '0')
+          } catch {
+            /* not remembered */
+          }
+          flash(next ? 'Formatting tags shown in Edit mode (colours, highlights, coloured boxes).' : 'Formatting tags folded away in Edit mode: you see the coloured words, the file keeps the tags.')
+          return
+        }
         case 'view:sidebar:outline':
           setSidebar((s) => (s === 'outline' ? 'none' : 'outline'))
           return
@@ -1423,14 +1445,25 @@ export default function App(): React.JSX.Element {
           setShowDiagram(true)
           return
         case 'insert:toc': {
+          // Asks how deep (2 levels unless 3 are chosen), then places or checks it.
+          const existing = hasToc(content)
+          setTocAsk({ bookList: hasBookContents(content), existing, initial: existing ? tocLevels(content) : rememberedTocLevels() })
+          return
+        }
+        case 'insert:toc:apply': {
           // Updates the book's own contents, or the one already added; never a second one.
-          const r = placeToc(content)
+          const levels = typeof payload === 'number' ? payload : undefined
+          const r = placeToc(content, levels)
+          const rep = r.report
+          const summary = rep
+            ? `Contents checked: ${rep.ok} link${rep.ok === 1 ? '' : 's'} already worked${rep.fixed ? `, ${rep.fixed} fixed` : ''}${rep.added ? `, ${rep.added} chapter${rep.added === 1 ? '' : 's'} added` : ''}${rep.unknown ? `, ${rep.unknown} could not be matched to a chapter` : ''}.`
+            : ''
           if (r.text === content) {
-            flash('The table of contents is already up to date.')
+            flash(summary || 'The table of contents is already up to date.')
             return
           }
           commitContent(r.text, r.updated ? 'Update table of contents' : 'Insert table of contents')
-          flash(r.where === 'section' ? 'The book’s table of contents is updated in place: every entry links to its chapter. Ctrl+Z to undo.' : r.where === 'block' ? 'Table of contents updated.' : 'Table of contents added before the first chapter. It updates itself when you save. Ctrl+Z to undo.')
+          flash(r.where === 'section' ? `${summary} Ctrl+Z to undo.` : r.where === 'block' ? 'Table of contents updated.' : 'Table of contents added before the first chapter. It updates itself when you save. Ctrl+Z to undo.')
           return
         }
         case 'insert:link': {
@@ -1958,6 +1991,7 @@ export default function App(): React.JSX.Element {
           ) : (
             <div className="edit-split">
               <Editor
+              showTags={showTags}
                 ref={editorRef}
                 value={content}
                 dark={dark}
@@ -2189,6 +2223,17 @@ export default function App(): React.JSX.Element {
             setDirty(true)
             setMode('view')
             flash(`${name} is ready. Save it to keep it.`)
+          }}
+        />
+      )}
+
+      {tocAsk && (
+        <TocDialog
+          {...tocAsk}
+          onCancel={() => setTocAsk(null)}
+          onApply={(levels) => {
+            setTocAsk(null)
+            void actionRef.current('insert:toc:apply', levels)
           }}
         />
       )}

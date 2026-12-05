@@ -26,7 +26,21 @@ import { tidyContents } from './convert/contents'
 
 export const TOC_START = '<!-- toc -->'
 export const TOC_END = '<!-- /toc -->'
-const TOC_BLOCK = /<!-- toc -->\n[\s\S]*?<!-- \/toc -->/
+/** The opening marker, with the depth chosen for it: `<!-- toc levels="3" -->`. */
+const START_LINE = /^<!-- toc(?: levels="([1-3])")? -->$/
+const TOC_BLOCK = /<!-- toc(?: levels="[1-3]")? -->\n[\s\S]*?<!-- \/toc -->/
+const isStart = (line: string): boolean => START_LINE.test(line.trim())
+
+/** How many heading levels a contents list shows: 2 unless the reader chose otherwise. */
+export const DEFAULT_TOC_LEVELS = 2
+
+/** The depth written in a document's contents marker (2 when none is given). */
+export function tocLevels(markdown: string): number {
+  const m = markdown.match(/<!-- toc(?: levels="([1-3])")? -->/)
+  return m?.[1] ? Number(m[1]) : DEFAULT_TOC_LEVELS
+}
+
+const startMarker = (levels: number): string => (levels === DEFAULT_TOC_LEVELS ? TOC_START : `<!-- toc levels="${levels}" -->`)
 
 const plain = (t: string): string =>
   t
@@ -37,35 +51,151 @@ const plain = (t: string): string =>
     .replace(/[*_`]/g, '')
     .trim()
 
-/** The list of links to the headings (without the document's title). */
-export function tocList(markdown: string): string {
+/**
+ * The headings a contents list is made of: the chapters and, below them, as
+ * many levels as asked for. The document's title and the contents' own
+ * heading are not entries.
+ */
+function tocHeadings(markdown: string, levels: number): Array<{ level: number; text: string; slug: string; depth: number }> {
   // Headings inside an existing contents block are not part of it.
   const heads = extractHeadings(markdown.replace(TOC_BLOCK, ''))
   // The first top-level heading is the document's title, not a section.
   const all = heads[0]?.level === 1 && heads.filter((h) => h.level === 1).length === 1 ? heads.slice(1) : heads
-  // The contents' own heading ("Table of Contents") is not an entry in it.
   const list = all.filter((h) => !CONTENTS_TITLE.test(plain(h.text)))
-  if (!list.length) return '_No headings yet: add some (Insert → Heading) and this list fills itself in._'
+  if (!list.length) return []
   const top = Math.min(...list.map((h) => h.level))
-  return list
-    .filter((h) => h.level - top < 3)
-    .map((h) => `${'  '.repeat(h.level - top)}- [${plain(h.text).replace(/([[\]\\])/g, '\\$1')}](#${h.slug})`)
-    .join('\n')
+  return list.filter((h) => h.level - top < levels).map((h) => ({ ...h, depth: h.level - top }))
+}
+
+const entryText = (t: string): string => plain(t).replace(/([[\]\\])/g, '\\$1')
+
+/** The list of links to the headings (without the document's title). */
+export function tocList(markdown: string, levels = tocLevels(markdown)): string {
+  const list = tocHeadings(markdown, levels)
+  if (!list.length) return '_No headings yet: add some (Insert → Heading) and this list fills itself in._'
+  return list.map((h) => `${'  '.repeat(h.depth)}- [${entryText(h.text)}](#${h.slug})`).join('\n')
 }
 
 /** A whole contents block, ready to insert. */
-export function tocBlock(markdown: string): string {
-  return `${TOC_START}\n${tocList(markdown)}\n${TOC_END}`
+export function tocBlock(markdown: string, levels = tocLevels(markdown)): string {
+  return `${startMarker(levels)}\n${tocList(markdown, levels)}\n${TOC_END}`
 }
 
 export function hasToc(markdown: string): boolean {
   return TOC_BLOCK.test(markdown)
 }
 
-/** The document with its contents block rebuilt from the current headings. */
-export function refreshToc(markdown: string): string {
+/** The document with its contents block rebuilt from the current headings (at its own depth, or the one given). */
+export function refreshToc(markdown: string, levels = tocLevels(markdown)): string {
   if (!hasToc(markdown)) return markdown
-  return markdown.replace(TOC_BLOCK, () => tocBlock(markdown))
+  return markdown.replace(TOC_BLOCK, () => tocBlock(markdown, levels))
+}
+
+/** What checking a contents list found. */
+export interface TocReport {
+  /** Entries whose link already opened the right place. */
+  ok: number
+  /** Entries whose broken link was pointed at their chapter. */
+  fixed: number
+  /** Chapters that were missing and were added. */
+  added: number
+  /** Entries whose chapter could not be found (left as they are). */
+  unknown: number
+}
+
+const norm = (t: string): string =>
+  plain(t)
+    .toLowerCase()
+    .replace(/^[\divxlc]+[.):]?\s+/i, '') // "01." "IV." "3)" numbering in front
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/**
+ * Checks a book's own contents list without rewriting it: every link must
+ * open a heading or page that exists. A broken one is pointed at the chapter
+ * with the same name; a chapter (down to the chosen depth) that the list does
+ * not mention is added in its place in the order of the book. Everything else
+ * (the wording, the numbering, the page numbers) stays as the book has it.
+ */
+export function repairContents(markdown: string, levels = DEFAULT_TOC_LEVELS): { text: string; report: TocReport } | null {
+  const lines = markdown.split('\n')
+  const sec = contentsSection(lines)
+  if (!sec) return null
+  const heads = extractHeadings(markdown)
+  const slugs = new Set(heads.map((h) => h.slug))
+  // Pages that exist: page 1, and every page a page break starts.
+  const pages = new Set<number>([1])
+  for (const m of markdown.matchAll(/<!-- suprasuta:page-break page="(\d+)" -->/g)) pages.add(Number(m[1]))
+  const valid = (target: string): boolean => {
+    const p = target.match(/^#page-(\d+)$/)
+    return p ? pages.has(Number(p[1])) : slugs.has(target.slice(1))
+  }
+  const byName = new Map<string, string>()
+  for (const h of heads) if (!byName.has(norm(h.text))) byName.set(norm(h.text), h.slug)
+  const findSlug = (text: string): string | null => {
+    const n = norm(text)
+    if (!n) return null
+    if (byName.has(n)) return byName.get(n)!
+    // "01. Core AI and learning paradigms" ~ "Core AI and learning paradigms"
+    for (const [k, v] of byName) if (k.length > 6 && (n.endsWith(k) || k.endsWith(n))) return v
+    return null
+  }
+  const report: TocReport = { ok: 0, fixed: 0, added: 0, unknown: 0 }
+  const mentioned = new Set<string>()
+  const body = lines.slice(sec.head + 1, sec.end).map((l) => {
+    const m = l.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/)
+    if (!m) return l
+    const link = m[3].match(/^\[(.+)\]\((#[^)\s]+)\)(.*)$/)
+    if (link) {
+      const [, text, target, rest] = link
+      const slug = findSlug(text)
+      if (slug) mentioned.add(slug)
+      if (valid(target)) {
+        report.ok++
+        if (target.startsWith('#') && !target.startsWith('#page-')) mentioned.add(target.slice(1))
+        return l
+      }
+      if (slug) {
+        report.fixed++
+        return `${m[1]}${m[2]} [${text}](#${slug})${rest}`
+      }
+      report.unknown++
+      return l
+    }
+    // An entry without a link gets one when its chapter can be found.
+    const slug = findSlug(m[3])
+    if (slug) {
+      mentioned.add(slug)
+      report.fixed++
+      return `${m[1]}${m[2]} [${m[3].trim()}](#${slug})`
+    }
+    report.unknown++
+    return l
+  })
+  // Chapters the list leaves out (only when the list follows the book's headings at all).
+  const wanted = tocHeadings(markdown, levels)
+  const byPage = /\]\(#page-\d+\)/.test(body.join('\n'))
+  const missing = byPage ? [] : wanted.filter((h) => !mentioned.has(h.slug) && !CONTENTS_TITLE.test(plain(h.text)))
+  if (missing.length && mentioned.size) {
+    // Each goes after the last listed entry whose chapter comes before it.
+    const order = new Map(wanted.map((h, i) => [h.slug, i]))
+    const entryAt = (l: string): number => {
+      const t = l.match(/\]\(#([^)\s]+)\)/)?.[1]
+      return t && order.has(t) ? order.get(t)! : -1
+    }
+    for (const h of missing) {
+      const idx = order.get(h.slug)!
+      let at = -1
+      body.forEach((l, i) => {
+        const e = entryAt(l)
+        if (e >= 0 && e < idx) at = i
+      })
+      body.splice(at + 1, 0, `${'  '.repeat(h.depth)}- [${entryText(h.text)}](#${h.slug})`)
+      report.added++
+    }
+  }
+  const text = [...lines.slice(0, sec.head + 1), ...body, ...lines.slice(sec.end)].join('\n')
+  return { text, report }
 }
 
 /** A heading that names a contents list. */
@@ -84,7 +214,7 @@ function contentsSection(lines: string[]): { head: number; end: number } | null 
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     if (/^\s*(```|~~~)/.test(l)) fence = !fence
-    if (l.trim() === TOC_START) inBlock = true
+    if (isStart(l)) inBlock = true
     if (l.trim() === TOC_END) inBlock = false
     if (fence || inBlock) continue
     const m = l.match(/^#{1,6}\s+(.+?)\s*#*\s*$/)
@@ -97,44 +227,51 @@ function contentsSection(lines: string[]): { head: number; end: number } | null 
   return null
 }
 
+/** Whether the document has its own contents list (not one the app made). */
+export function hasBookContents(markdown: string): boolean {
+  const lines = markdown.split('\n')
+  const sec = contentsSection(lines)
+  if (!sec) return false
+  const s = lines.findIndex(isStart)
+  return !(s > sec.head && s < sec.end)
+}
+
 /**
  * Creates or updates the table of contents, never adding a second one:
  *
- *  1. The book already has a contents section ("Table of Contents" heading):
- *     its list is replaced by the live one, in the same place. Page numbers
- *     and page breaks inside it stay. A contents block put elsewhere earlier
- *     is removed, so there is only ever one.
- *  2. Otherwise a contents block that already exists is updated where it is.
+ *  1. The book has its own contents list (a "Contents" heading with entries,
+ *     as a converted PDF has): it is checked, not rewritten. Broken links are
+ *     pointed at their chapter, missing chapters are added in order, and the
+ *     book's own wording and page numbers stay (repairContents). A contents
+ *     block the app added elsewhere earlier is removed, so there is only one.
+ *  2. Otherwise a contents block the app made is rebuilt where it is, at the
+ *     depth chosen (2 levels unless 3 were asked for).
  *  3. Otherwise a new one goes just before the first chapter or introduction:
  *     the first heading after the title (front matter such as a title page
  *     stays above it).
  */
-export function placeToc(markdown: string): { text: string; updated: boolean; where: 'section' | 'block' | 'new' } {
-  const section = contentsSection(markdown.split('\n'))
-  if (section) {
+export function placeToc(
+  markdown: string,
+  levels?: number
+): { text: string; updated: boolean; where: 'section' | 'block' | 'new'; report?: TocReport } {
+  let lines = markdown.split('\n')
+  const section = contentsSection(lines)
+  const s = lines.findIndex(isStart)
+  const e = lines.findIndex((l, i) => i > s && l.trim() === TOC_END)
+  const blockInSection = section && s > section.head && s < section.end
+  if (section && !blockInSection) {
     // Take out a contents block that sits outside the book's own section.
-    let lines = markdown.split('\n')
-    const s = lines.findIndex((l) => l.trim() === TOC_START)
-    const e = lines.findIndex((l, i) => i > s && l.trim() === TOC_END)
-    if (s >= 0 && e > s && (s < section.head || s > section.end)) {
+    if (s >= 0 && e > s) {
       lines = [...lines.slice(0, s), ...lines.slice(e + 1)]
       while (s > 0 && s < lines.length && !lines[s - 1].trim() && !lines[s].trim()) lines.splice(s, 1)
     }
-    const sec = contentsSection(lines)!
-    // The page notes inside the old list (page numbers, page breaks) stay, in order.
-    const notes = lines
-      .slice(sec.head + 1, sec.end)
-      .map((l) => l.trim())
-      .filter((l) => l && KEEP_IN_SECTION.test(l) && l !== TOC_START && l !== TOC_END)
-    const block = tocBlock(lines.join('\n'))
-    const middle = [block, ...notes].join('\n\n')
-    const before = lines.slice(0, sec.head + 1).join('\n')
-    const after = lines.slice(sec.end).join('\n')
-    return { text: `${before}\n\n${middle}\n\n${after}`.replace(/\n{3,}/g, '\n\n'), updated: true, where: 'section' }
+    const r = repairContents(lines.join('\n'), levels ?? DEFAULT_TOC_LEVELS)!
+    return { text: r.text, updated: true, where: 'section', report: r.report }
   }
-  if (hasToc(markdown)) return { text: refreshToc(markdown), updated: true, where: 'block' }
+  if (hasToc(markdown)) return { text: refreshToc(markdown, levels ?? tocLevels(markdown)), updated: true, where: 'block' }
+  levels = levels ?? DEFAULT_TOC_LEVELS
 
-  const lines = markdown.split('\n')
+  lines = markdown.split('\n')
   let fence = false
   const heads: number[] = []
   lines.forEach((l, i) => {
@@ -144,7 +281,7 @@ export function placeToc(markdown: string): { text: string; updated: boolean; wh
   const titleIsFirst = heads.length && /^#\s/.test(lines[heads[0]])
   let at = titleIsFirst ? (heads[1] ?? heads[0] + 1) : (heads[0] ?? 0)
   if (heads.length === 0) at = 0
-  const block = tocBlock(markdown)
+  const block = tocBlock(markdown, levels)
   const before = lines.slice(0, at).join('\n').replace(/\s+$/, '')
   const after = lines.slice(at).join('\n').replace(/^\s+/, '')
   return { text: `${before ? `${before}\n\n` : ''}${block}\n\n${after}`, updated: false, where: 'new' }
