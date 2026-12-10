@@ -27,6 +27,12 @@ interface Props {
   pickProject: () => Promise<{ name: string; files: ProjectFile[]; skipped: number } | null>
   /** Desktop app: reads any website. Browser: only sites that allow it. */
   anySite: boolean
+  /**
+   * The web app reads websites through a service (Jina Reader): its name, and
+   * the optional key that lifts its free limit. Pages are read more slowly
+   * without a key, to stay inside that limit.
+   */
+  service?: { name: string; key: string; setKey: (key: string) => void; keyUrl: string }
   onOpenNew: (text: string, name: string) => void
   onReview: (text: string, label: string) => void
   onClose: () => void
@@ -66,6 +72,7 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [prog, setProg] = useState<{ done: number; total: number; note: string } | null>(null)
   const [error, setError] = useState('')
+  const [serviceKey, setServiceKey] = useState(props.service?.key ?? '')
   const stop = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -78,7 +85,7 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
   const canStart =
     !busy &&
     (!needsAi || aiState?.ready === true) &&
-    (tool !== 'site' || props.anySite) &&
+    (tool !== 'site' || props.anySite || !!props.service) &&
     (tool !== 'site' || /^https?:\/\/[^/\s]+\.[^\s]+$/i.test(url.trim())) &&
     (tool !== 'project' || !!project?.files.length)
 
@@ -105,7 +112,10 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
         props.onReview(r.text, `Repeat removal (${parts})`)
       } else if (tool === 'site') {
         const start = url.trim()
-        const pages = await crawlSite(start, props.fetchPage, (h) => htmlToMarkdown(tidyWebTables(h)), progress, ctl.signal, maxPages)
+        // Through a service without a key: about 20 pages a minute, so a pause of 3 seconds.
+        if (props.service) props.service.setKey(serviceKey)
+        const pause = props.service ? (serviceKey.trim() ? 150 : 3100) : 400
+        const pages = await crawlSite(start, props.fetchPage, (h) => htmlToMarkdown(tidyWebTables(h)), progress, ctl.signal, maxPages, pause)
         if (!pages.length) throw new Error('No readable pages were found at that address.')
         let overview = ''
         if (ask) {
@@ -129,7 +139,7 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
       }
       const msg = (e as Error).message || String(e)
       setError(
-        tool === 'site' && !props.anySite && /fetch|network|cors|failed/i.test(msg)
+        tool === 'site' && !props.anySite && !props.service && /fetch|network|cors|failed/i.test(msg)
           ? 'This site does not allow other websites to read it, so the web app cannot. The Windows app can read any site.'
           : msg
       )
@@ -168,10 +178,32 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
                 </select>
                 .
               </span>
-              {!props.anySite && (
+              {!props.anySite && !props.service && (
                 <strong> Browsers do not let a web page read other websites, so this needs the Windows app.</strong>
               )}
             </span>
+            {props.service && (
+              <span className="aitools-service small">
+                Read through <strong>{props.service.name}</strong>: a browser cannot read other websites itself, so each page’s address goes to {props.service.name}{' '}
+                (nothing from your documents does). The Windows app reads pages itself. Free: about 20 pages a minute
+                {serviceKey.trim() ? '' : ' (100 pages take about 5 minutes)'}. Pages that need you to sign in cannot be read.
+                <span className="aitools-key">
+                  Optional free key, for about 500 pages a minute:{' '}
+                  <input
+                    type="password"
+                    value={serviceKey}
+                    disabled={busy}
+                    placeholder="jina_…"
+                    autoComplete="off"
+                    onChange={(e) => setServiceKey(e.target.value)}
+                  />{' '}
+                  <a href={props.service.keyUrl} target="_blank" rel="noopener noreferrer">
+                    Get a free key
+                  </a>
+                  <span className="muted"> (kept on this device only)</span>
+                </span>
+              </span>
+            )}
           </label>
         )}
 

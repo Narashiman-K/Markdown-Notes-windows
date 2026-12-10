@@ -287,6 +287,19 @@ export function readable(html: string): { title: string; html: string } {
   return { title, html: main?.innerHTML ?? '' }
 }
 
+/**
+ * A page that asks you to sign in (a password box, or a short page titled
+ * "Sign in" / "Log in"). Neither app has your sign-in, so such a page cannot be
+ * read for you; saying so beats making a document of the login form.
+ */
+export function looksLikeSignIn(html: string): boolean {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  if (doc.querySelector('input[type="password"]')) return true
+  const title = `${doc.title} ${doc.querySelector('h1')?.textContent ?? ''}`
+  const words = (doc.body?.textContent ?? '').replace(/\s+/g, ' ').trim().length
+  return /\b(sign|log)\s?-?in\b|\blogin\b|\bauthenticate\b/i.test(title) && words < 2500
+}
+
 /** robots.txt "Disallow" rules for every crawler (User-agent: *). */
 export function robotsRules(text: string): string[] {
   const rules: string[] = []
@@ -339,6 +352,12 @@ export async function crawlSite(
     const r = await fetchPage(url).catch((e: Error) => ({ ok: false as const, error: e.message }))
     if (!r.ok || !r.html || (r.type && !/html/i.test(r.type))) {
       if (!pages.length && queue.length === 0) throw new Error(r.error ?? 'The page could not be read.')
+      continue
+    }
+    // A sign-in page: say so for the start address, skip it for later links.
+    if (looksLikeSignIn(r.html)) {
+      if (!pages.length && url === first.toString())
+        throw new Error('This page asks you to sign in. The app cannot read pages behind a login (it does not have your sign-in); try a public page of the site.')
       continue
     }
     const { title, html } = readable(r.html)
