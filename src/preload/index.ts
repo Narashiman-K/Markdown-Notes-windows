@@ -29,6 +29,9 @@ const api = {
   mindmapLoad: (docPath: string): Promise<string | null> => ipcRenderer.invoke('mindmap:load', docPath),
   fetchPage: (url: string): Promise<{ ok: boolean; html?: string; url?: string; type?: string; error?: string }> =>
     ipcRenderer.invoke('web:fetchPage', url),
+  /** Annotated Markdown files in the remembered notes folder (choose: ask for one). */
+  scanNotes: (choose: boolean): Promise<{ folder: string | null; docs: Array<{ name: string; path: string; text: string }>; scanned: number } | null> =>
+    ipcRenderer.invoke('notes:scan', choose),
   pickProject: (): Promise<{ name: string; files: Array<{ path: string; text: string }>; skipped: number } | null> =>
     ipcRenderer.invoke('project:pick'),
   audiobookFind: (docPath: string): Promise<{ name: string; url: string; sidecar: string | null; linked: boolean } | null> =>

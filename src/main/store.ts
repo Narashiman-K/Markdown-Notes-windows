@@ -5,6 +5,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 export interface Settings {
   /** Audiobooks linked to documents by hand: document path → audio path. */
   audiobooks?: Record<string, string>
+  /** Annotate → Search highlights and notes: the folder searched. */
+  notesFolder?: string
   recentFiles: string[]
   theme: 'light' | 'dark' | 'system'
   zoom: number

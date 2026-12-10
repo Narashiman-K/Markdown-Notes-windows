@@ -795,6 +795,59 @@ function registerIpc(): void {
    * text files are read here (generated folders such as node_modules and .git
    * skipped; at most 400 files, 200 KB each, 4 MB in all).
    */
+  /*
+   * Annotate → Search highlights and notes: the Markdown files in a folder
+   * (and its folders) that carry annotations. The folder is chosen once and
+   * remembered; `choose` asks again. Only files with an annotation tag are
+   * returned, so a big library costs little.
+   */
+  handle('notes:scan', async (_e, choose: boolean) => {
+    let folder = getSettings().notesFolder ?? ''
+    if (choose || !folder || !existsSync(folder)) {
+      if (!choose && !folder) return { folder: null, docs: [], scanned: 0 }
+      const r = await dialog.showOpenDialog(currentWindow()!, {
+        title: 'The folder your documents are in',
+        defaultPath: folder || lastFolder(),
+        properties: ['openDirectory']
+      })
+      if (r.canceled || !r.filePaths[0]) return null
+      folder = r.filePaths[0]
+      setSettings({ notesFolder: folder })
+    }
+    const skipDir = /^(node_modules|\.git|\.svn|\.hg|\$recycle\.bin|appdata)$/i
+    const docs: Array<{ name: string; path: string; text: string }> = []
+    let scanned = 0
+    let visited = 0
+    const walk = async (dir: string, depth: number): Promise<void> => {
+      if (++visited > 4000 || depth > 6) return
+      let entries: import('node:fs').Dirent[]
+      try {
+        entries = await fsp.readdir(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const ent of entries) {
+        const full = join(dir, ent.name)
+        if (ent.isSymbolicLink()) continue
+        if (ent.isDirectory()) {
+          if (!skipDir.test(ent.name) && !ent.name.startsWith('.')) await walk(full, depth + 1)
+          continue
+        }
+        if (!ent.isFile() || !/\.(md|markdown)$/i.test(ent.name) || scanned >= 5000) continue
+        scanned++
+        try {
+          if ((await fsp.stat(full)).size > 50 * 1024 * 1024) continue
+          const text = await fsp.readFile(full, 'utf8')
+          if (text.includes('data-mn-id="')) docs.push({ name: ent.name, path: full, text })
+        } catch {
+          /* unreadable: skipped */
+        }
+      }
+    }
+    await walk(folder, 0)
+    return { folder: basename(folder), docs, scanned }
+  })
+
   handle('project:pick', async () => {
     const r = await dialog.showOpenDialog(currentWindow()!, {
       title: 'Choose the project folder',
