@@ -27,6 +27,7 @@ import VersionsDialog from './components/VersionsDialog'
 import DiagramDialog from './components/DiagramDialog'
 import TocDialog, { rememberedTocLevels } from './components/TocDialog'
 import PageSetupDialog from './components/PageSetupDialog'
+import { studySheet } from './lib/studySheet'
 import { pageSetupOf, printPageCss, writePageSetup } from './lib/pageSetup'
 import PasteImageDialog, { forgetPasteChoice, rememberedPasteChoice, type PasteChoice } from './components/PasteImageDialog'
 import DocEditor, { type DocEditorHandle } from './components/DocEditor'
@@ -1352,6 +1353,23 @@ export default function App(): React.JSX.Element {
         case 'view:zoom:reset':
           setZoom(1)
           return
+        case 'annotate:studySheet': {
+          // Every highlight and note, in reading order, as a new document.
+          const title = (content.match(/^#\s+(.+)$/m)?.[1] ?? fileName ?? 'Untitled').replace(/[*_`]/g, '').trim()
+          const sheet = studySheet(content, title)
+          if (!sheet) {
+            flash('This document has no highlights or notes yet. Select some text and pick a colour, then try again.')
+            return
+          }
+          const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'} - study sheet.md`
+          if (!(await guardUnsaved())) return
+          loadDocument(null, sheet)
+          setFileName(name)
+          setDirty(true)
+          setMode('view')
+          flash(`${name} is ready: every highlight and note in reading order. Save it to keep it.`)
+          return
+        }
         case 'file:pageSetup':
           setPageSetupOpen(true)
           return

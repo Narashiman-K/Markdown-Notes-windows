@@ -168,6 +168,7 @@ export function buildMenu(win: BrowserWindow, send: Send): void {
         },
         { label: 'Underline', accelerator: 'CmdOrCtrl+U', click: () => send('annot:underline') },
         { label: 'Strikethrough', accelerator: 'CmdOrCtrl+Shift+X', click: () => send('annot:strike') },
+        { label: 'Study Sheet of My Highlights and Notes', click: () => send('annotate:studySheet') },
         { label: 'Bold Emphasis', accelerator: 'CmdOrCtrl+Alt+B', click: () => send('annot:bold') },
         { type: 'separator' },
         { label: 'Add Comment…', accelerator: 'CmdOrCtrl+Alt+M', click: () => send('annot:comment') },

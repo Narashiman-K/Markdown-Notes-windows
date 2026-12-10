@@ -51,6 +51,7 @@ export type MenuAction =
   | 'view:formatTags'
   | 'edit:pasteImageAsk'
   | 'file:pageSetup'
+  | 'annotate:studySheet'
   | 'insert:toc:apply'
   | 'view:theme:light'
   | 'view:theme:dark'
