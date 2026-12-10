@@ -71,7 +71,8 @@ export function buildMenu(win: BrowserWindow, send: Send): void {
         { role: 'pasteAndMatchStyle', label: 'Paste as Plain Text' },
         { role: 'selectAll' },
         { type: 'separator' },
-        { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: () => send('edit:find') }
+        { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: () => send('edit:find') },
+        { label: 'Paste Picture: Ask Each Time', click: () => send('edit:pasteImageAsk') }
       ]
     },
     {

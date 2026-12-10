@@ -1953,3 +1953,11 @@ html[data-reader] .markdown-body { padding-bottom: 110px; }
 .toc-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 .toc-choice:hover { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .toc-choice input { margin-top: 3px; }
+
+/* Paste a picture: keep it, or read its text. */
+.paste-image { width: min(620px, 94vw); }
+.paste-image-body { display: flex; gap: 16px; align-items: flex-start; }
+.paste-image-body img { max-width: 220px; max-height: 220px; object-fit: contain; border: 1px solid var(--chrome-border); border-radius: 6px; background: #fff; }
+.paste-image-choices { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.paste-image-choices button { text-align: left; }
+.paste-image-langs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }

@@ -26,6 +26,7 @@ import { analyticsAvailable, analyticsNoticeDue, analyticsOn, commandName, setAn
 import VersionsDialog from './components/VersionsDialog'
 import DiagramDialog from './components/DiagramDialog'
 import TocDialog, { rememberedTocLevels } from './components/TocDialog'
+import PasteImageDialog, { forgetPasteChoice, rememberedPasteChoice, type PasteChoice } from './components/PasteImageDialog'
 import DocEditor, { type DocEditorHandle } from './components/DocEditor'
 import { insertAfter } from './lib/docBlocks'
 import { undoScope } from './lib/undoScope'
@@ -214,6 +215,8 @@ export default function App(): React.JSX.Element {
   })
   // Insert → Table of contents: the depth popup (null when closed).
   const [tocAsk, setTocAsk] = useState<{ bookList: boolean; existing: boolean; initial: number } | null>(null)
+  // A pasted picture waiting for "keep it, or read its text?" (null when none).
+  const [pastedImage, setPastedImage] = useState<{ bytes: Uint8Array; dataUrl: string; at: [number, number] | null } | null>(null)
   // The Doc Editor is on (it shows in place of the View page).
   const [docOn, setDocOn] = useState(false)
   const docOnRef = useRef(false)
@@ -277,6 +280,8 @@ export default function App(): React.JSX.Element {
   // Languages offline OCR reads. Remembered: a user with Kannada scans should
   // not have to tick Kannada every time.
   const [ocrLanguages, setOcrLanguages] = useState<string[]>(['eng'])
+  const ocrLanguagesRef = useRef(ocrLanguages)
+  ocrLanguagesRef.current = ocrLanguages
   const [keepPageImages, setKeepPageImages] = useState(false)
   const [pdfImages, setPdfImages] = useState(true)
   const changePdfImages = useCallback((on: boolean) => {
@@ -1327,6 +1332,10 @@ export default function App(): React.JSX.Element {
         case 'view:zoom:reset':
           setZoom(1)
           return
+        case 'edit:pasteImageAsk':
+          forgetPasteChoice()
+          flash('Pasting a picture will ask again: keep it as a picture, or read its text.')
+          return
         case 'view:formatTags': {
           const next = !showTags
           setShowTags(next)
@@ -1582,6 +1591,87 @@ export default function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   actionRef.current = handleAction
+
+  /**
+   * A picture pasted into the document: as a picture, or as the text read from
+   * it (offline OCR, nothing uploaded). It goes where the cursor is: in Edit at
+   * the cursor, in the Doc Editor after the paragraph being written, in View
+   * after the selected text (or at the end).
+   */
+  const placePasted = (md: string, at: [number, number] | null, label: string): void => {
+    if (docOnRef.current && docRef.current) {
+      insertDocMarkdown(md, label)
+      return
+    }
+    if (mode === 'edit' && editorRef.current) {
+      editorEdit((t, f, to) => {
+        const before = t.slice(0, f)
+        const pad = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : ''
+        const inserted = `${pad}${md}\n\n`
+        return { text: before + inserted + t.slice(to), selectionStart: f + inserted.length, selectionEnd: f + inserted.length }
+      })
+      return
+    }
+    // View: after the line the selection ends on, or at the end of the document.
+    const lineEnd = at ? content.indexOf('\n', at[1]) : -1
+    const cut = at ? (lineEnd < 0 ? content.length : lineEnd) : content.length
+    const next = `${content.slice(0, cut).replace(/\s+$/, '')}\n\n${md}\n\n${content.slice(cut).replace(/^\s+/, '')}`.replace(/\s+$/, '\n')
+    commitContent(next, label)
+  }
+
+  const applyPastedImage = async (img: { bytes: Uint8Array; dataUrl: string; at: [number, number] | null }, choice: PasteChoice, langs: string[]): Promise<void> => {
+    if (choice === 'picture') {
+      placePasted(`![Pasted picture](${img.dataUrl})`, img.at, 'Paste picture')
+      flash('Picture pasted. Ctrl+Z to undo.')
+      return
+    }
+    flash('Reading the text in the picture (on this computer)…')
+    const r = await convertForCompare(img.bytes, 'pasted.png', { ocrMode: 'offline', ocrLanguages: langs })
+    if (!r.ok || !r.markdown) {
+      flash(`No text could be read from the picture${r.ok ? '' : `: ${r.error}`}. You can paste it as a picture instead.`)
+      return
+    }
+    // The converter gives the text a title from the file name; a paste has none.
+    const text = r.markdown.replace(/^# .*\n+/, '').trim()
+    if (!text) {
+      flash('No text could be read from the picture.')
+      return
+    }
+    placePasted(text, img.at, 'Paste text from picture')
+    flash('Text from the picture pasted. Check it: reading text from pictures is not always exact. Ctrl+Z to undo.')
+  }
+  const applyPastedRef = useRef(applyPastedImage)
+  applyPastedRef.current = applyPastedImage
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent): void => {
+      const items = Array.from(e.clipboardData?.items ?? [])
+      const item = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'))
+      if (!item) return
+      const target = e.target as HTMLElement | null
+      // Boxes in popups and panels handle their own pastes.
+      if (target?.closest('.modal, .ai-panel, input, textarea, select') && !target.closest('.cm-editor')) return
+      const blob = item.getAsFile()
+      if (!blob) return
+      e.preventDefault()
+      e.stopPropagation()
+      const at = previewRef.current?.getSelectionRange?.() ?? null
+      void (async () => {
+        const bytes = new Uint8Array(await blob.arrayBuffer())
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result))
+          reader.readAsDataURL(blob)
+        })
+        const img = { bytes, dataUrl, at }
+        const remembered = rememberedPasteChoice()
+        if (remembered) void applyPastedRef.current(img, remembered, ocrLanguagesRef.current)
+        else setPastedImage(img)
+      })()
+    }
+    window.addEventListener('paste', onPaste, true)
+    return () => window.removeEventListener('paste', onPaste, true)
+  }, [])
 
   // The AI tools' link to whichever AI is set up in the AI panel.
   const aiBridge = useMemo(
@@ -2223,6 +2313,19 @@ export default function App(): React.JSX.Element {
             setDirty(true)
             setMode('view')
             flash(`${name} is ready. Save it to keep it.`)
+          }}
+        />
+      )}
+
+      {pastedImage && (
+        <PasteImageDialog
+          preview={pastedImage.dataUrl}
+          languages={ocrLanguages}
+          onCancel={() => setPastedImage(null)}
+          onChoose={(choice, langs) => {
+            const img = pastedImage
+            setPastedImage(null)
+            void applyPastedImage(img, choice, langs)
           }}
         />
       )}

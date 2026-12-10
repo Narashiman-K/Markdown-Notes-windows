@@ -49,6 +49,7 @@ export type MenuAction =
   | 'view:sidebar:comments'
   | 'view:sidebar:outline'
   | 'view:formatTags'
+  | 'edit:pasteImageAsk'
   | 'insert:toc:apply'
   | 'view:theme:light'
   | 'view:theme:dark'
