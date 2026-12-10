@@ -1969,3 +1969,7 @@ html[data-reader] .markdown-body { padding-bottom: 110px; }
 .page-setup .ps-mm input { width: 5em; margin: 0 4px; }
 .page-setup .ps-margins { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .page-setup .ps-text { flex: 1; min-width: 12em; }
+
+/* More OCR languages, downloaded on first use. */
+.ocr-more { margin-top: 6px; }
+.ocr-more summary { cursor: pointer; }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { convertToMarkdown, FORMAT_GROUPS, extensionOf, needsOcr, needsTranscription } from '../lib/convert'
 import Loader from './Loader'
-import { BUILT_IN_OCR_LANGUAGES } from '../lib/ocrLanguages'
+import { BUILT_IN_OCR_LANGUAGES, DOWNLOADABLE_OCR_LANGUAGES, type OcrLanguage } from '../lib/ocrLanguages'
 import { UNREADABLE_CONFIDENCE } from '../lib/convert/ocr'
 
 interface QueueItem {
@@ -406,8 +406,8 @@ export default function ConvertDialog(props: Props): React.JSX.Element {
                 <div className="small">
                   <strong>Text language</strong>: tick every language the pages are written in.
                 </div>
-                <div className="ocr-lang-list">
-                  {BUILT_IN_OCR_LANGUAGES.map((l) => (
+                {(() => {
+                  const box = (l: OcrLanguage): React.JSX.Element => (
                     <label key={l.code} className="checkline ocr-lang">
                       <input
                         type="checkbox"
@@ -422,8 +422,21 @@ export default function ConvertDialog(props: Props): React.JSX.Element {
                       />
                       <span className="small">{l.native === l.name ? l.name : `${l.native} (${l.name})`}</span>
                     </label>
-                  ))}
-                </div>
+                  )
+                  const extra = DOWNLOADABLE_OCR_LANGUAGES.filter((l) => props.ocrLanguages.includes(l.code)).length
+                  return (
+                    <>
+                      <div className="ocr-lang-list">{BUILT_IN_OCR_LANGUAGES.map(box)}</div>
+                      <details className="ocr-more" open={extra > 0}>
+                        <summary className="small">More languages{extra ? ` (${extra} chosen)` : ''}: downloaded the first time, then kept on this computer</summary>
+                        <div className="ocr-lang-list">{DOWNLOADABLE_OCR_LANGUAGES.map(box)}</div>
+                        <div className="small muted">
+                          Each is a one-off download of 2–15 MB from jsDelivr (Tesseract's language models). Only the model is fetched; your pages are read on this computer.
+                        </div>
+                      </details>
+                    </>
+                  )
+                })()}
                 {props.ocrLanguages.length > 1 && (
                   <div className="small muted">Several languages at once read a little more slowly.</div>
                 )}

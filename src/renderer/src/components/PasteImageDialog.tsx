@@ -8,7 +8,7 @@
  * Kept identical across the Windows app and the web app.
  */
 import { useState } from 'react'
-import { BUILT_IN_OCR_LANGUAGES } from '../lib/ocrLanguages'
+import { BUILT_IN_OCR_LANGUAGES, DOWNLOADABLE_OCR_LANGUAGES } from '../lib/ocrLanguages'
 
 const KEY = 'mn.pasteImage'
 
@@ -68,7 +68,7 @@ export default function PasteImageDialog(props: Props): React.JSX.Element {
             <span className="muted small">The words in the picture are read on this computer (nothing is uploaded) and pasted as text.</span>
             <div className="paste-image-langs small">
               Text in:
-              {BUILT_IN_OCR_LANGUAGES.map((l) => (
+              {[...BUILT_IN_OCR_LANGUAGES, ...DOWNLOADABLE_OCR_LANGUAGES.filter((l) => props.languages.includes(l.code))].map((l) => (
                 <label key={l.code}>
                   <input
                     type="checkbox"
