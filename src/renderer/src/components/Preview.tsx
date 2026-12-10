@@ -1,8 +1,9 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { renderMarkdown } from '../lib/markdown'
 import { drawMermaid } from '../lib/mermaidView'
 import { linkTarget } from '../lib/links'
-import { readPageSize, sheetStyle } from '../lib/pages'
+import { sheetStyle } from '../lib/pages'
+import { footerText, headerText, mmToEm, pageSetupOf } from '../lib/pageSetup'
 import { buildSourceMap, indexTextNodes, domToOffset, toSourceRange, type TextNodeIndexEntry } from '../lib/align'
 import { HIGHLIGHT_COLORS } from '../lib/annotations'
 import type { Table } from '../lib/table'
@@ -45,6 +46,10 @@ interface Props {
   hideScans?: boolean
   /** Open the table editor on the table starting at this source line. */
   onTableEdit?: (line: number) => void
+  /** The document's title, for a page header that shows it. */
+  title?: string
+  /** In page view: the page at the top of the window, and how many there are. */
+  onPageInfo?: (current: number, total: number) => void
   /** Change the table starting at this source line (undoable). */
   onTableChange?: (line: number, change: (t: Table) => Table, label: string) => void
 }
@@ -69,7 +74,125 @@ const Preview = forwardRef<PreviewHandle, Props>(function Preview(props, ref) {
   const pages = props.pageView === true && !props.readerMode
   const hideScans = props.hideScans === true
   const html = useMemo(() => renderMarkdown(source, { screen: true, pages, hideScans }), [source, pages, hideScans])
-  const sheet = useMemo(() => (pages ? sheetStyle(readPageSize(source)) : null), [source, pages])
+  // The page: the document's page setup, the original PDF's size, or A4 with narrow margins.
+  const setup = useMemo(() => (pages ? pageSetupOf(source) : null), [source, pages])
+  const sheet = useMemo(() => {
+    if (!setup) return null
+    const s: Record<string, string> = sheetStyle({ width: setup.width, height: setup.height })
+    // A converted PDF's text keeps the usual inner margin; any other page uses its setup's margins.
+    if (!setup.fromSource) s['--mn-page-pad'] = setup.margins.map((m) => `${mmToEm(m).toFixed(2)}em`).join(' ')
+    return s
+  }, [setup])
+  const onPageInfoRef = useRef(props.onPageInfo)
+  onPageInfoRef.current = props.onPageInfo
+  const titleRef = useRef(props.title ?? '')
+  titleRef.current = props.title ?? ''
+
+  /**
+   * A document without its own page breaks (anything not converted from a
+   * PDF) is laid out on sheets here: blocks go onto a sheet until the next
+   * would run past its bottom margin, then a new sheet starts. A heading is
+   * never left alone at the foot of a sheet. Each sheet gets its header and
+   * number from the page setup. Runs again when pictures finish loading.
+   */
+  const paginate = useCallback((): void => {
+    const host = hostRef.current
+    if (!host || !setup) return
+    // Undo an earlier split: everything back on the first sheet.
+    host.querySelectorAll(':scope > .mn-sheet-head, :scope .mn-sheet-head, :scope .mn-sheet-foot').forEach((el) => el.remove())
+    const auto = Array.from(host.querySelectorAll<HTMLElement>(':scope > section.mn-sheet.mn-auto'))
+    const first = host.querySelector<HTMLElement>(':scope > section.mn-sheet')
+    if (!first) return
+    for (const s of auto) {
+      while (s.firstChild) first.appendChild(s.firstChild)
+      s.remove()
+    }
+    const ownBreaks = source.includes('suprasuta:page-break')
+    if (!ownBreaks) {
+      const cs = getComputedStyle(first)
+      const pageH = parseFloat(getComputedStyle(host).getPropertyValue('--mn-page-h')) * parseFloat(getComputedStyle(host).fontSize) || first.clientHeight
+      const limit = pageH - parseFloat(cs.paddingBottom)
+      let sheet = first
+      for (let guard = 0; guard < 2000; guard++) {
+        const kids = Array.from(sheet.children) as HTMLElement[]
+        let cut = -1
+        for (let k = 1; k < kids.length; k++) {
+          if (kids[k].offsetTop + kids[k].offsetHeight > limit) {
+            cut = k
+            break
+          }
+        }
+        if (cut < 0) break
+        // Keep a heading with what follows it.
+        while (cut > 1 && /^H[1-6]$/.test(kids[cut - 1].tagName)) cut--
+        const next = document.createElement('section')
+        next.className = 'mn-sheet mn-auto'
+        sheet.after(next)
+        for (const el of kids.slice(cut)) next.appendChild(el)
+        sheet = next
+      }
+    }
+    // Header and page number on every sheet (a converted page keeps its own number line).
+    const sheets = Array.from(host.querySelectorAll<HTMLElement>('.mn-sheet:not(.mn-sheet-original)'))
+    const head = headerText(setup, titleRef.current)
+    sheets.forEach((s, i) => {
+      if (head && (i > 0 || setup.first)) {
+        const h = document.createElement('div')
+        h.className = 'mn-sheet-head'
+        h.dataset.mnIgnore = ''
+        h.setAttribute('aria-hidden', 'true')
+        h.textContent = head
+        s.prepend(h)
+      }
+      const n = footerText(setup, i, sheets.length)
+      if (n && !s.querySelector('.mn-page-num')) {
+        const f = document.createElement('div')
+        f.className = 'mn-sheet-foot'
+        f.dataset.mnIgnore = ''
+        f.setAttribute('aria-hidden', 'true')
+        f.textContent = n
+        s.appendChild(f)
+      }
+    })
+    reportPage()
+  }, [setup, source]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Which sheet is at the top of the window. */
+  const reportPage = (): void => {
+    const host = hostRef.current
+    const scroller = scrollRef.current
+    if (!host || !scroller || !pages) return
+    const sheets = Array.from(host.querySelectorAll<HTMLElement>('.mn-sheet:not(.mn-sheet-original)'))
+    if (!sheets.length) return
+    const top = scroller.getBoundingClientRect().top + 40
+    let current = 1
+    sheets.forEach((s, i) => {
+      if (s.getBoundingClientRect().top <= top) current = i + 1
+    })
+    onPageInfoRef.current?.(current, sheets.length)
+  }
+
+  useLayoutEffect(() => {
+    if (!pages) {
+      onPageInfoRef.current?.(0, 0)
+      return
+    }
+    paginate()
+    // Pictures change the height of what holds them once they load.
+    const host = hostRef.current
+    let timer = 0
+    const again = (): void => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(paginate, 150)
+    }
+    const imgs = Array.from(host?.querySelectorAll('img') ?? []).filter((i) => !i.complete)
+    imgs.forEach((i) => i.addEventListener('load', again, { once: true }))
+    window.addEventListener('resize', again)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('resize', again)
+    }
+  }, [html, pages, paginate])
 
   // Re-index the rendered DOM whenever the document changes.
   useEffect(() => {
@@ -81,7 +204,7 @@ const Preview = forwardRef<PreviewHandle, Props>(function Preview(props, ref) {
 
   // Draw Mermaid diagrams (loaded only when the document has one).
   useEffect(() => {
-    if (hostRef.current && html.includes('mn-mermaid')) void drawMermaid(hostRef.current)
+    if (hostRef.current && html.includes('mn-mermaid')) void drawMermaid(hostRef.current).then(() => paginate())
   }, [html])
 
   const getSelectionRange = useCallback((): [number, number] | null => {
@@ -255,6 +378,7 @@ const Preview = forwardRef<PreviewHandle, Props>(function Preview(props, ref) {
         onScroll={(e) => {
           const el = e.currentTarget
           props.onScrollRatio?.(el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight))
+          reportPage()
         }}
       >
         <article

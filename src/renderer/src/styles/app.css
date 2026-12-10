@@ -1961,3 +1961,11 @@ html[data-reader] .markdown-body { padding-bottom: 110px; }
 .paste-image-choices { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .paste-image-choices button { text-align: left; }
 .paste-image-langs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+
+/* File → Page setup. */
+.page-setup { width: min(560px, 94vw); }
+.page-setup fieldset { border: 1px solid var(--chrome-border); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.page-setup legend { padding: 0 4px; font-weight: 600; font-size: 0.9em; }
+.page-setup .ps-mm input { width: 5em; margin: 0 4px; }
+.page-setup .ps-margins { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.page-setup .ps-text { flex: 1; min-width: 12em; }

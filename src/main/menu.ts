@@ -53,6 +53,7 @@ export function buildMenu(win: BrowserWindow, send: Send): void {
         },
         { label: 'Converter Settings…', click: () => send('convert:settings') },
         { type: 'separator' },
+        { label: 'Page Setup…', click: () => send('file:pageSetup') },
         { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => send('file:print') },
         { type: 'separator' },
         { label: 'Exit', accelerator: 'Alt+F4', role: 'quit' }

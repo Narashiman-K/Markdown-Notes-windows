@@ -288,14 +288,14 @@ export function documentStats(source: string): { words: number; chars: number; l
 const PAGE_FOOTER =
   "@bottom-right { content: 'Page ' counter(page) ' of ' counter(pages); font: 8.5pt system-ui, 'Segoe UI', sans-serif; color: #8a8a8a; }"
 
-export function standaloneHtml(title: string, bodyHtml: string, css: string, forPrint: boolean, pageSize?: PageSize | null): string {
+export function standaloneHtml(title: string, bodyHtml: string, css: string, forPrint: boolean, pageSize?: PageSize | null, pageCss?: string): string {
   const size = pageSize ? ` size: ${pageSize.width}pt ${pageSize.height}pt;` : ''
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <title>${title.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</title>
 <style>${css}</style>
-${forPrint ? `<style>@page {${size} margin: 18mm 16mm; ${PAGE_FOOTER} } body { background: #fff; }</style>` : ''}
+${forPrint ? (pageCss ? `<style>${pageCss} body { background: #fff; }</style>` : `<style>@page {${size} margin: 18mm 16mm; ${PAGE_FOOTER} } body { background: #fff; }</style>`) : ''}
 </head>
 <body class="mn-standalone"><article class="markdown-body">${bodyHtml}</article></body></html>`
 }

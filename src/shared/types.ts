@@ -50,6 +50,7 @@ export type MenuAction =
   | 'view:sidebar:outline'
   | 'view:formatTags'
   | 'edit:pasteImageAsk'
+  | 'file:pageSetup'
   | 'insert:toc:apply'
   | 'view:theme:light'
   | 'view:theme:dark'

@@ -26,6 +26,8 @@ import { analyticsAvailable, analyticsNoticeDue, analyticsOn, commandName, setAn
 import VersionsDialog from './components/VersionsDialog'
 import DiagramDialog from './components/DiagramDialog'
 import TocDialog, { rememberedTocLevels } from './components/TocDialog'
+import PageSetupDialog from './components/PageSetupDialog'
+import { pageSetupOf, printPageCss, writePageSetup } from './lib/pageSetup'
 import PasteImageDialog, { forgetPasteChoice, rememberedPasteChoice, type PasteChoice } from './components/PasteImageDialog'
 import DocEditor, { type DocEditorHandle } from './components/DocEditor'
 import { insertAfter } from './lib/docBlocks'
@@ -146,6 +148,15 @@ const DICTATION_HOST = {
   }
 }
 
+/** Page view is on for every document unless the reader turned it off. */
+function rememberedPageView(): boolean {
+  try {
+    return localStorage.getItem('mn.pageView') !== '0'
+  } catch {
+    return true
+  }
+}
+
 export default function App(): React.JSX.Element {
   const [content, setContent] = useState(WELCOME)
   const [filePath, setFilePath] = useState<string | null>(null)
@@ -157,7 +168,7 @@ export default function App(): React.JSX.Element {
    */
   const [pageViewChoice, setPageViewChoice] = useState<boolean | null>(null)
   const docHasPages = useMemo(() => readPageSize(content) !== null, [content])
-  const pageView = pageViewChoice ?? docHasPages
+  const pageView = pageViewChoice ?? (docHasPages || rememberedPageView())
   // The menu handler is a memoised callback; it reads this, not a stale copy.
   const pageViewRef = useRef(pageView)
   pageViewRef.current = pageView
@@ -214,6 +225,9 @@ export default function App(): React.JSX.Element {
     }
   })
   // Insert → Table of contents: the depth popup (null when closed).
+  // File → Page setup, and the page at the top of the window ("Page 3 of 12").
+  const [pageSetupOpen, setPageSetupOpen] = useState(false)
+  const [pageInfo, setPageInfo] = useState<[number, number]>([0, 0])
   const [tocAsk, setTocAsk] = useState<{ bookList: boolean; existing: boolean; initial: number } | null>(null)
   // A pasted picture waiting for "keep it, or read its text?" (null when none).
   const [pastedImage, setPastedImage] = useState<{ bytes: Uint8Array; dataUrl: string; at: [number, number] | null } | null>(null)
@@ -773,7 +787,8 @@ export default function App(): React.JSX.Element {
         withDiagrams(renderMarkdown(content, { hideScans: !showScans })),
         `${markdownCss}\n${hljsCss}`,
         forPrint,
-        readPageSize(content)
+        readPageSize(content),
+        printPageCss(pageSetupOf(content), (content.match(/^#\s+(.+)$/m)?.[1] ?? fileName ?? '').replace(/[*_`]/g, '').trim())
       ),
     [content, fileName, showScans]
   )
@@ -1286,6 +1301,11 @@ export default function App(): React.JSX.Element {
         }
         case 'view:pages':
           setPageViewChoice(!pageViewRef.current)
+          try {
+            localStorage.setItem('mn.pageView', pageViewRef.current ? '0' : '1')
+          } catch {
+            /* not remembered */
+          }
           break
         case 'view:reader':
           /*
@@ -1331,6 +1351,9 @@ export default function App(): React.JSX.Element {
           return
         case 'view:zoom:reset':
           setZoom(1)
+          return
+        case 'file:pageSetup':
+          setPageSetupOpen(true)
           return
         case 'edit:pasteImageAsk':
           forgetPasteChoice()
@@ -2058,6 +2081,8 @@ export default function App(): React.JSX.Element {
               readerMode={readerOn}
               pageView={pageView}
               hideScans={!showScans}
+              title={(content.match(/^#\s+(.+)$/m)?.[1] ?? fileName ?? '').replace(/[*_`]/g, '').trim()}
+              onPageInfo={(cur, total) => setPageInfo((p) => (p[0] === cur && p[1] === total ? p : [cur, total]))}
               onTableEdit={(line) => {
                 const range = tableAtLine(content, line)
                 const table = range ? parseTable(linesOf(content, range)) : null
@@ -2254,6 +2279,11 @@ export default function App(): React.JSX.Element {
         <span>{stats.chars} chars</span>
         <span>{annotations.length} annotations</span>
         <span>~{stats.readMin} min read</span>
+        {pageView && pageInfo[1] > 0 && !readerOn && mode !== 'edit' && (
+          <span title="The page at the top of the window, and how many there are (File → Page setup)">
+            Page {pageInfo[0]} of {pageInfo[1]}
+          </span>
+        )}
         <span className="grow" />
         {cloudHome && (
           <span title={`In ${cloudHome.path}: ${cloudHome.label} keeps it in sync`}>☁ {cloudHome.label}</span>
@@ -2326,6 +2356,19 @@ export default function App(): React.JSX.Element {
             const img = pastedImage
             setPastedImage(null)
             void applyPastedImage(img, choice, langs)
+          }}
+        />
+      )}
+
+      {pageSetupOpen && (
+        <PageSetupDialog
+          setup={pageSetupOf(content)}
+          onCancel={() => setPageSetupOpen(false)}
+          onApply={(s) => {
+            setPageSetupOpen(false)
+            commitContent(writePageSetup(content, s), 'Page setup')
+            setPageViewChoice(true)
+            flash('Page setup saved in the document. Ctrl+Z to undo.')
           }}
         />
       )}

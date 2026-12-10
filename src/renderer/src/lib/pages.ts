@@ -36,7 +36,7 @@ export const SCAN_TITLE = 'suprasuta:scan'
 
 const SIZE_LINE = /<!-- suprasuta:page-size width="(\d+(?:\.\d+)?)" height="(\d+(?:\.\d+)?)" -->/
 const BREAK_LINE = /^<!-- suprasuta:page-break(?: page="(\d{1,5})")? -->\s*$/
-const SIZE_ONLY = /^<!-- suprasuta:page-size [^>]*-->\s*$/
+const SIZE_ONLY = /^<!-- suprasuta:page-(size|setup) [^>]*-->\s*$/
 
 export interface PageSize {
   /** Points: 1/72 inch. */
