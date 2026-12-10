@@ -34,6 +34,12 @@ interface Props {
   audiobook?: { name: string; url: string; sidecar: string | null; linked: boolean } | null
   onLinkAudiobook?: () => void
   onUnlinkAudiobook?: () => void
+  /**
+   * Web app: a folder of audiobooks, chosen once; a document's book is then
+   * found there by name (as the Windows app finds the one beside the file).
+   */
+  audiobookFolder?: string | null
+  onChooseAudiobookFolder?: () => void
 }
 
 const SLEEP_CHOICES: Array<[number, string]> = [
@@ -337,6 +343,7 @@ export default function ReadAloudPanel(props: Props): React.JSX.Element {
               const v = e.target.value
               if (v === '__link') return props.onLinkAudiobook?.()
               if (v === '__unlink') return props.onUnlinkAudiobook?.()
+              if (v === '__folder') return props.onChooseAudiobookFolder?.()
               if (state !== 'idle') (useBook ? book.current?.stop() : player.current?.stop())
               if (v === '__book') return setBookChosen(true)
               setBookChosen(false)
@@ -380,6 +387,9 @@ export default function ReadAloudPanel(props: Props): React.JSX.Element {
               <optgroup label="Audiobook">
                 <option value="__link">{audiobook ? 'Link a different audiobook…' : '🎧 Link an audiobook (.m4b / .mp3)…'}</option>
                 {audiobook?.linked && <option value="__unlink">Unlink this audiobook</option>}
+                {props.onChooseAudiobookFolder && (
+                  <option value="__folder">{props.audiobookFolder ? `📁 Audiobook folder: ${props.audiobookFolder} (change…)` : '📁 Choose an audiobook folder (found by name)…'}</option>
+                )}
               </optgroup>
             )}
           </select>
