@@ -36,6 +36,7 @@ export type MenuAction =
   | 'file:open'
   | 'file:save'
   | 'file:saveAs'
+  | 'file:export:docx'
   | 'file:export:html'
   | 'file:export:pdf'
   | 'file:print'

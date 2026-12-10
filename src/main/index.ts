@@ -680,6 +680,28 @@ function registerIpc(): void {
    * saved where the user chooses, by default beside the document or the
    * clean copy just exported.
    */
+  // Binary exports (Word). Only the bytes the renderer made, to a file the user picks.
+  handle(
+    'file:exportBytes',
+    async (_e, args: { bytes: Uint8Array; suggestedName: string; title?: string; filter: { name: string; extensions: string[] } }) => {
+      if (!(args?.bytes instanceof Uint8Array) || args.bytes.byteLength > 512 * 1024 * 1024) return { ok: false, error: 'Nothing to save.' }
+      const exts = (args.filter?.extensions ?? []).filter((x) => /^[a-z0-9]{1,8}$/i.test(x))
+      const r = await dialog.showSaveDialog(currentWindow()!, {
+        title: args.title ?? 'Export',
+        defaultPath: inLastFolder(basename(args.suggestedName || 'export')),
+        filters: exts.length ? [{ name: String(args.filter.name || 'File'), extensions: exts }] : []
+      })
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true }
+      rememberFolder(r.filePath)
+      try {
+        await fsp.writeFile(r.filePath, args.bytes)
+        return { ok: true, filePath: r.filePath }
+      } catch (err) {
+        return { ok: false, error: String((err as Error).message ?? err) }
+      }
+    }
+  )
+
   handle('file:exportText', async (_e, args: { text: string; suggestedName: string; folder?: string; title?: string }) => {
     const json = /\.json$/i.test(args.suggestedName)
     const csv = /\.csv$/i.test(args.suggestedName)

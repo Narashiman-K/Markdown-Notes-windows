@@ -42,6 +42,7 @@ export function buildMenu(win: BrowserWindow, send: Send): void {
           submenu: [
             { label: 'HTML…', click: () => send('file:export:html') },
             { label: 'PDF…', click: () => send('file:export:pdf') },
+            { label: 'Word (.docx)…', click: () => send('file:export:docx') },
             { label: 'Markdown without annotations…', click: () => send('file:export:clean') }
           ]
         },

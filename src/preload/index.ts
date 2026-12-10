@@ -17,6 +17,8 @@ const api = {
   exportPdf: (args: { html: string; suggestedName: string }) => ipcRenderer.invoke('file:exportPdf', args),
   exportMarkdown: (args: { text: string; suggestedName: string }) => ipcRenderer.invoke('file:exportMarkdown', args),
   /** Annotations files and summaries (annotationTransfer.ts). */
+  exportBytes: (args: { bytes: Uint8Array; suggestedName: string; title?: string; filter: { name: string; extensions: string[] } }) =>
+    ipcRenderer.invoke('file:exportBytes', args) as Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }>,
   exportText: (args: { text: string; suggestedName: string; folder?: string; title?: string }) =>
     ipcRenderer.invoke('file:exportText', args),
   pickAnnotations: (opts?: { folder?: string }): Promise<{ ok: boolean; canceled?: boolean; name?: string; content?: string; error?: string }> =>
