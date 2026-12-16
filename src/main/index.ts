@@ -840,6 +840,7 @@ function registerIpc(): void {
     const docs: Array<{ name: string; path: string; text: string }> = []
     let scanned = 0
     let visited = 0
+    let kept = 0
     const walk = async (dir: string, depth: number): Promise<void> => {
       if (++visited > 4000 || depth > 6) return
       let entries: import('node:fs').Dirent[]
@@ -858,9 +859,14 @@ function registerIpc(): void {
         if (!ent.isFile() || !/\.(md|markdown)$/i.test(ent.name) || scanned >= 5000) continue
         scanned++
         try {
-          if ((await fsp.stat(full)).size > 50 * 1024 * 1024) continue
+          const size = (await fsp.stat(full)).size
+          // One file at most 50 MB, and 300 MB kept in all, so a huge folder cannot exhaust memory.
+          if (size > 50 * 1024 * 1024 || kept + size > 300 * 1024 * 1024) continue
           const text = await fsp.readFile(full, 'utf8')
-          if (text.includes('data-mn-id="')) docs.push({ name: ent.name, path: full, text })
+          if (text.includes('data-mn-id="')) {
+            docs.push({ name: ent.name, path: full, text })
+            kept += size
+          }
         } catch {
           /* unreadable: skipped */
         }

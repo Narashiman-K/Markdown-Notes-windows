@@ -1,1 +1,134 @@
-[]
+[
+  {
+    "id": "GHSA-25mm-r35j-6hgm",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-mhqm-9wj8-w7r4",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-jmj2-9c5q-vw73",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-hqgx-p3r3-2cfg",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-gvrf-jx37-rjv5",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-6wwr-g865-f46r",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-4pf9-5fpx-xmr6",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-3wwj-8j6r-q339",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-98v3-7xjr-fg83",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-wpwg-r92p-fjjh",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-rgjp-p5j7-w36x",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-qv2w-fc3h-pm27",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-p96f-8xj2-g85p",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-mpg7-vg3p-wc3m",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-ffhw-4r4q-5cwv",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-7c32-79xj-j3jp",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-72fp-85cc-g945",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-xm6h-2993-3ch9",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-9hmx-4f52-v64x",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-9239-v992-p74f",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-5qxq-cgm8-6j7r",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  },
+  {
+    "id": "GHSA-343g-5v7x-x325",
+    "name": "tar",
+    "reviewBy": "2027-01-31",
+    "reason": "Build tool only: tar 7 comes in through electron-builder (app-builder-lib, @electron/rebuild, node-gyp) and is not shipped in the app. It only unpacks electron-builder's own downloads on the build machine. Waiting for an electron-builder release on tar 8."
+  }
+]
