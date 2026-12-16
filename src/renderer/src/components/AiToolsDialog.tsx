@@ -186,7 +186,7 @@ export default function AiToolsDialog(props: Props): React.JSX.Element {
               <span className="aitools-service small">
                 Read through <strong>{props.service.name}</strong>: a browser cannot read other websites itself, so each page’s address goes to {props.service.name}{' '}
                 (nothing from your documents does). The Windows app reads pages itself. Free: about 20 pages a minute
-                {serviceKey.trim() ? '' : ' (100 pages take about 5 minutes)'}. Pages that need you to sign in cannot be read.
+                {serviceKey.trim() ? '' : ' (100 pages take about 5 minutes)'}. Pages that need you to sign in cannot be read.{' '}
                 <span className="aitools-key">
                   Optional free key, for about 500 pages a minute:{' '}
                   <input
