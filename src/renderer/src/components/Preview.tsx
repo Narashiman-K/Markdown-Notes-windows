@@ -12,6 +12,8 @@ import type { AnnotationType } from '../../../shared/types'
 
 export interface PreviewHandle {
   getSelectionRange: () => [number, number] | null
+  /** Where the reader last clicked in the text (no selection), as a source range of one character. */
+  getCaretRange: () => [number, number] | null
   getHtml: () => string
   scrollToSlug: (slug: string) => void
   scrollToAnnotation: (id: string) => void
@@ -222,8 +224,22 @@ const Preview = forwardRef<PreviewHandle, Props>(function Preview(props, ref) {
     return toSourceRange(map, start, end)
   }, [])
 
+  const getCaretRange = useCallback((): [number, number] | null => {
+    const sel = window.getSelection()
+    const host = hostRef.current
+    const index = indexRef.current
+    const map = mapRef.current
+    if (!sel || !sel.rangeCount || !host || !index || !map) return null
+    const range = sel.getRangeAt(0)
+    if (!host.contains(range.startContainer)) return null
+    const at = domToOffset(index.entries, range.startContainer, range.startOffset)
+    if (at === null) return null
+    return toSourceRange(map, at, at + 1)
+  }, [])
+
   useImperativeHandle(ref, () => ({
     getSelectionRange,
+    getCaretRange,
     getHtml: () => hostRef.current?.innerHTML ?? '',
     scrollToSlug: (slug: string) => {
       hostRef.current?.querySelector(`#${CSS.escape(slug)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

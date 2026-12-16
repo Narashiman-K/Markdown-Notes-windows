@@ -74,7 +74,9 @@ describe('Export to Word', () => {
     const headers = Object.entries(p).filter(([k]) => k.startsWith('word/header')).map(([, v]) => v).join('')
     expect(headers).toContain('Report')
     const footers = Object.entries(p).filter(([k]) => k.startsWith('word/footer')).map(([, v]) => v).join('')
-    expect(footers).toContain('NUMPAGES')
+    expect(footers).toContain('PAGE')
+    // Numbered from 5: Word's own total would say "of 2", so it is left out.
+    expect(footers).not.toContain('NUMPAGES')
   })
 
   it('uses the styles of the user’s own Word file', async () => {

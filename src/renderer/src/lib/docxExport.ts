@@ -237,10 +237,12 @@ export function buildWordDocument(html: string, setup: PageSetup, opts: WordOpti
   const small = { size: 17, color: '808080' }
   const head = headerText(setup, opts.title, opts.now)
   const header = head ? new Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: head, ...small })] })] }) : undefined
+  // Word counts its total pages from 1 whatever the start number, so "Page 6 of 2" would show
+  // for a document numbered from 5: the total is left out when the numbering starts elsewhere.
   const numberRuns =
     setup.footer === 'none'
       ? null
-      : setup.footer === 'page'
+      : setup.footer === 'page' || setup.start !== 1
         ? [new TextRun({ children: [PageNumber.CURRENT], ...small })]
         : [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES], ...small })]
   const footer = numberRuns ? new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: numberRuns })] }) : undefined

@@ -1684,7 +1684,8 @@ export default function App(): React.JSX.Element {
       return
     }
     // The converter gives the text a title from the file name; a paste has none.
-    const text = r.markdown.replace(/^# .*\n+/, '').trim()
+    const read = r.markdown.replace(/^# .*\n+/, '').trim()
+    const text = read.split('\n').every((l) => !l.trim() || /^>/.test(l)) ? read.replace(/^> ?/gm, '').trim() : read
     if (!text) {
       flash('No text could be read from the picture.')
       return
@@ -1707,7 +1708,7 @@ export default function App(): React.JSX.Element {
       if (!blob) return
       e.preventDefault()
       e.stopPropagation()
-      const at = previewRef.current?.getSelectionRange?.() ?? null
+      const at = previewRef.current?.getSelectionRange?.() ?? previewRef.current?.getCaretRange?.() ?? null
       void (async () => {
         const bytes = new Uint8Array(await blob.arrayBuffer())
         const dataUrl = await new Promise<string>((resolve) => {
@@ -2310,7 +2311,10 @@ export default function App(): React.JSX.Element {
         <span>~{stats.readMin} min read</span>
         {pageView && pageInfo[1] > 0 && !readerOn && mode !== 'edit' && (
           <span title="The page at the top of the window, and how many there are (File → Page setup)">
-            Page {pageInfo[0]} of {pageInfo[1]}
+            {(() => {
+              const shift = pageSetupOf(content).start - 1
+              return `Page ${pageInfo[0] + shift} of ${pageInfo[1] + shift}`
+            })()}
           </span>
         )}
         <span className="grow" />

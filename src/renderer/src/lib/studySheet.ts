@@ -88,7 +88,8 @@ export function studySheet(source: string, title: string, now = new Date()): str
   const out: string[] = [
     `# Study sheet: ${title}`,
     '',
-    `_${entries.length} highlight${entries.length === 1 ? '' : 's'}${notes ? ` and ${notes} note${notes === 1 ? '' : 's'}` : ''} from “${title}”, in reading order. Made on ${date}._`,
+    // Counted as passages: a comment is a marked passage too, so "2 highlights and 1 note" miscounted.
+    `_${entries.length} marked passage${entries.length === 1 ? '' : 's'}${notes ? `, ${notes} with a note` : ''}, from “${title}”, in reading order. Made on ${date}._`,
     ''
   ]
   let chapter: string | null = null

@@ -60,6 +60,51 @@ class PanelMark extends WidgetType {
   }
 }
 
+/** The app's own notes in a file (page setup, page breaks, contents markers), shown as a small label. */
+class NoteMark extends WidgetType {
+  constructor(readonly label: string, readonly tip: string) {
+    super()
+  }
+  eq(other: NoteMark): boolean {
+    return other.label === this.label
+  }
+  toDOM(): HTMLElement {
+    const span = document.createElement('span')
+    span.className = 'cm-note-mark'
+    span.textContent = this.label
+    span.title = this.tip
+    return span
+  }
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
+const NOTE = /<!--\s*(suprasuta:(page-setup|page-size|page-break)\b[^>]*?|toc\b[^>]*?|\/toc)\s*-->/gi
+const SHOW = ' View → Show formatting tags shows the line itself.'
+function noteLabel(body: string, kind: string | undefined): [string, string] {
+  if (kind === 'page-setup') return ['⚙ page setup', 'Paper, margins, header and page numbers for this document (File → Page setup).' + SHOW]
+  if (kind === 'page-size') return ['⚙ original page size', 'The page size of the PDF this was converted from.' + SHOW]
+  if (kind === 'page-break') {
+    const n = body.match(/page="(\d+)"/)?.[1]
+    return [n ? `— page ${n} —` : '— page break —', 'A page break from the original document.' + SHOW]
+  }
+  if (body.startsWith('/')) return ['▤ end of contents', 'The contents list the app keeps up to date ends here.' + SHOW]
+  return ['▤ contents list', 'The app keeps the list below up to date when you save (Insert → Table of contents).' + SHOW]
+}
+
+function noteDecorations(text: string): Deco[] {
+  if (!text.includes('<!--')) return []
+  const out: Deco[] = []
+  NOTE.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = NOTE.exec(text))) {
+    const [label, tip] = noteLabel(m[1].trim(), m[2]?.toLowerCase())
+    out.push({ from: m.index, to: m.index + m[0].length, deco: Decoration.replace({ widget: new NoteMark(label, tip) }) })
+  }
+  return out
+}
+
 const TAG = /<(\/?)(span|mark|u|s|del|ins|div)\b([^>]*)>/gi
 const attr = (attrs: string, name: string): string | null => attrs.match(new RegExp(`${name}="([^"]*)"`, 'i'))?.[1] ?? null
 
@@ -75,8 +120,8 @@ interface Open {
 type Deco = { from: number; to: number; deco: Decoration }
 
 export function tagDecorations(text: string): Deco[] {
-  if (!/<(span|mark|u|s|del|ins|div)\b/i.test(text)) return []
-  const out: Deco[] = []
+  const out: Deco[] = noteDecorations(text)
+  if (!/<(span|mark|u|s|del|ins|div)\b/i.test(text)) return out
   const stack: Open[] = []
   TAG.lastIndex = 0
   let m: RegExpExecArray | null
@@ -166,7 +211,16 @@ const theme = EditorView.baseTheme({
     borderLeft: '6px solid var(--panel, rgba(127,127,127,0.5))',
     background: 'rgba(127, 127, 127, 0.14)'
   },
-  '.cm-annot': { borderRadius: '2px' }
+  '.cm-annot': { borderRadius: '2px' },
+  '.cm-note-mark': {
+    display: 'inline-block',
+    padding: '0 6px',
+    borderRadius: '4px',
+    fontSize: '0.8em',
+    fontStyle: 'italic',
+    opacity: '0.7',
+    background: 'rgba(127, 127, 127, 0.14)'
+  }
 })
 
 /** The compartment that holds the folding, so it can be switched on and off. */
